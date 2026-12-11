@@ -31,7 +31,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ plans: listContentPlans() });
+  return NextResponse.json({ plans: await listContentPlans() });
 }
 
 export async function POST(request: Request) {
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  const saved = upsertContentPlan(parsed.data);
+  const saved = await upsertContentPlan(parsed.data);
   return NextResponse.json({ plan: saved }, { status: parsed.data.id ? 200 : 201 });
 }
 
@@ -61,6 +61,6 @@ export async function DELETE(request: Request) {
   if (!id) {
     return NextResponse.json({ error: "Missing plan id." }, { status: 400 });
   }
-  deleteContentPlan(id);
+  await deleteContentPlan(id);
   return NextResponse.json({ ok: true });
 }

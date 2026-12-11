@@ -11,7 +11,7 @@ const catSchema = z.object({
 });
 
 export async function GET() {
-  return NextResponse.json({ categories: listCategories() });
+  return NextResponse.json({ categories: await listCategories() });
 }
 
 export async function POST(request: Request) {
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   }
   const slug = slugify(parsed.data.slug || parsed.data.name);
   try {
-    const created = createCategory({
+    const created = await createCategory({
       name: parsed.data.name,
       slug,
       description: parsed.data.description,
@@ -51,7 +51,7 @@ export async function DELETE(request: Request) {
   if (!id) {
     return NextResponse.json({ error: "Missing category id." }, { status: 400 });
   }
-  deleteCategory(id);
+  await deleteCategory(id);
   revalidateSiteContent();
   return NextResponse.json({ ok: true });
 }

@@ -12,82 +12,70 @@ import type { ServiceItem } from "@/lib/types";
 
 const CORE_SERVICES = [
   {
-    title: "Fire Extinguisher Supply",
-    description: "CO2, ABC Dry Powder, Mechanical Foam, and Water-Mist equipment for varied fire hazards.",
+    title: "Extinguisher supply",
+    description: "CO2, ABC powder, foam and water-mist units.",
     icon: Flame,
   },
   {
-    title: "Equipment Selection & Sizing",
-    description: "Match extinguisher type and capacity to your facility hazards, layout, and applicable standards.",
+    title: "Selection & sizing",
+    description: "The right agent and capacity for each hazard.",
     icon: ClipboardCheck,
   },
   {
-    title: "Bulk B2B & Contractor Supply",
-    description: "Coordinated quantities and quotations for contractors, facility teams, and procurement departments.",
+    title: "Bulk & contractor orders",
+    description: "Quantities and quotes for procurement teams.",
     icon: Boxes,
   },
   {
-    title: "OEM Datasheet Coordination",
-    description: "Request model-specific technical datasheets and available batch documentation with your quotation.",
+    title: "Datasheets on request",
+    description: "Model datasheets and batch documents with your quote.",
     icon: FileCheck2,
   },
   {
-    title: "Standards & Compliance Guidance",
-    description: "Equipment guidance referencing IS 15683:2018, IS 2190:2024, and NBC 2016 Part 4.",
+    title: "Standards guidance",
+    description: "Advice based on IS 15683, IS 2190 and NBC 2016.",
     icon: PackageCheck,
   },
   {
-    title: "Delhi NCR & Pan-India Supply",
-    description: "Responsive B2B supply coordination from Uttam Nagar to Delhi NCR and locations across India.",
+    title: "Delhi NCR & pan-India",
+    description: "Supplied from Uttam Nagar, New Delhi.",
     icon: MapPinned,
   },
 ];
 
-export function ServiceHighlights({ services = [] }: { services?: ServiceItem[] }) {
-  const additionalServices = services.filter(
-    (service) => service.id !== "srv-equipment-guidance"
-  );
+export function ServiceHighlights({
+  services = [],
+  compact = false,
+}: {
+  services?: ServiceItem[];
+  compact?: boolean;
+}) {
+  const items = [
+    ...CORE_SERVICES.map((s) => ({ key: s.title, title: s.title, description: s.description, Icon: s.icon })),
+    ...services
+      .filter((service) => service.id !== "srv-equipment-guidance")
+      .map((s) => ({ key: s.id, title: s.title, description: s.shortDescription, Icon: Wrench })),
+  ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
-      {CORE_SERVICES.map((service) => (
-        <article
-          key={service.title}
-          className="border border-[#D8E0E8] bg-white p-4 sm:p-6 flex flex-col"
-        >
-          <service.icon className="w-6 h-6 text-[#B83B08]" aria-hidden="true" />
-          <h3 className="mt-4 font-display text-base sm:text-xl font-bold text-[#101C2C] leading-snug">
-            {service.title}
-          </h3>
-          <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#526171] line-clamp-4 sm:line-clamp-3">
-            {service.description}
-          </p>
-          <Link
-            href={`/contact?product=${encodeURIComponent(service.title)}#quote-form`}
-            className="mt-auto inline-flex min-h-[44px] items-center pt-3 text-xs sm:text-sm font-semibold text-[#B83B08] hover:underline"
-          >
-            Enquire now <span className="sr-only"> about {service.title}</span>
-          </Link>
-        </article>
-      ))}
-      {additionalServices.map((service) => (
-        <article
-          key={service.id}
-          className="border border-[#D8E0E8] bg-white p-4 sm:p-6 flex flex-col"
-        >
-          <Wrench className="w-6 h-6 text-[#B83B08]" aria-hidden="true" />
-          <h3 className="mt-4 font-display text-base sm:text-xl font-bold text-[#101C2C] leading-snug">
-            {service.title}
-          </h3>
-          <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#526171]">
-            {service.shortDescription}
-          </p>
-          <Link
-            href={`/contact?product=${encodeURIComponent(service.title)}#quote-form`}
-            className="mt-auto inline-flex min-h-[44px] items-center pt-3 text-xs sm:text-sm font-semibold text-[#B83B08] hover:underline"
-          >
-            Enquire now <span className="sr-only"> about {service.title}</span>
-          </Link>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+      {items.map(({ key, title, description, Icon }) => (
+        <article key={key} className="flex items-start gap-4 rounded-md bg-white p-6 sm:p-7">
+          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-[#FFF1E8]">
+            <Icon className="w-6 h-6 text-[#C2410C]" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-bold leading-snug text-[#101C2C]">{title}</h3>
+            <p className="mt-1.5 text-[0.95rem] leading-relaxed text-[#526171] line-clamp-3">{description}</p>
+            {!compact && (
+              <Link
+                href={`/contact?product=${encodeURIComponent(title)}#quote-form`}
+                className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#B83B08] hover:underline underline-offset-4"
+              >
+                Enquire<span className="sr-only"> about {title}</span>
+              </Link>
+            )}
+          </div>
         </article>
       ))}
     </div>

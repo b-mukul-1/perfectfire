@@ -22,8 +22,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ProductsPage() {
-  const products = listProducts(false);
+export default async function ProductsPage() {
+  const products = await listProducts(false);
 
   return (
     <PublicShell>

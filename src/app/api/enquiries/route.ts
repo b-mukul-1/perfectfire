@@ -31,7 +31,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ enquiries: listEnquiries() });
+  return NextResponse.json({ enquiries: await listEnquiries() });
 }
 
 export async function POST(request: Request) {
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     const { website: _honeypot, ...cleanData } = parsed.data;
     void _honeypot;
 
-    const created = createEnquiry(cleanData);
+    const created = await createEnquiry(cleanData);
     await notifyNewEnquiry(created);
 
     return NextResponse.json(
@@ -105,6 +105,6 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid status update." }, { status: 400 });
   }
-  updateEnquiryStatus(parsed.data.id, parsed.data.status);
+  await updateEnquiryStatus(parsed.data.id, parsed.data.status);
   return NextResponse.json({ ok: true });
 }

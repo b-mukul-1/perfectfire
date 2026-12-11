@@ -20,7 +20,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ summary: getAnalyticsSummary() });
+  return NextResponse.json({ summary: await getAnalyticsSummary() });
 }
 
 export async function POST(request: Request) {
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid telemetry event." }, { status: 400 });
     }
-    recordAnalyticsEvent(parsed.data);
+    await recordAnalyticsEvent(parsed.data);
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Telemetry failed." }, { status: 400 });

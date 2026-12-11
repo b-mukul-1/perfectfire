@@ -35,3 +35,25 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 # perfectfire
+
+## Deploying on Vercel (Turso + Supabase)
+
+Vercel cannot keep files written at runtime, so production data lives in Turso and uploaded images in Supabase Storage. Locally, without these variables, the site uses `data/perfectfire.db` as before.
+
+Set these in Vercel → Project → Settings → Environment Variables:
+
+| Variable | Where to get it |
+|---|---|
+| `TURSO_DATABASE_URL` | `turso db show <db-name> --url` (starts with `libsql://`) |
+| `TURSO_AUTH_TOKEN` | `turso db tokens create <db-name>` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` key |
+| `ADMIN_SESSION_SECRET` | Any random string of 32+ characters |
+
+In Supabase → Storage, create a **public** bucket named `perfect-fire-media`.
+
+Copy existing local data into Turso once (safe to re-run):
+
+```powershell
+$env:TURSO_DATABASE_URL="libsql://..."; $env:TURSO_AUTH_TOKEN="..."; npm run db:migrate-turso
+```

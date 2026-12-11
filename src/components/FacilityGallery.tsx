@@ -15,10 +15,10 @@ const FACILITIES = [
     alt: "Multi-storey commercial building for fire equipment planning",
   },
   {
-    title: "Retail Showrooms",
-    subtitle: "Shops & customer areas",
-    image: "/images/app-showroom-retail.jpg",
-    alt: "Retail showroom for fire extinguisher and safety equipment planning",
+    title: "Server & Electrical Rooms",
+    subtitle: "Panels, racks & UPS",
+    image: "/images/blog-co2-vs-abc.jpg",
+    alt: "CO2 fire extinguisher beside server racks",
   },
   {
     title: "Warehouses",
@@ -29,14 +29,14 @@ const FACILITIES = [
   {
     title: "Industrial Plants",
     subtitle: "Manufacturing & workshops",
-    image: "/images/app-industrial-plant.jpg",
-    alt: "Industrial production facility for fire suppression equipment planning",
+    image: "/images/about-engineering.jpg",
+    alt: "Engineers inspecting a fire pump room",
   },
   {
-    title: "Residential",
-    subtitle: "Apartments & societies",
-    image: "/images/app-residential-complex.jpg",
-    alt: "Residential apartment complex for common-area fire safety planning",
+    title: "Stairwells & Exits",
+    subtitle: "Escape routes & common areas",
+    image: "/images/blog-nbc-commercial-photo.jpg",
+    alt: "Commercial building stairwell with exit signage",
   },
 ];
 

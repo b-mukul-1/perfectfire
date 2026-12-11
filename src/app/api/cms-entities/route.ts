@@ -54,18 +54,18 @@ export async function GET(request: Request) {
   const includeDrafts = Boolean(session);
 
   if (type === "services") {
-    return NextResponse.json({ items: listServices(includeDrafts) });
+    return NextResponse.json({ items: await listServices(includeDrafts) });
   }
   if (type === "projects") {
-    return NextResponse.json({ items: listProjects(includeDrafts) });
+    return NextResponse.json({ items: await listProjects(includeDrafts) });
   }
   if (type === "certifications") {
-    return NextResponse.json({ items: listCertifications(includeDrafts) });
+    return NextResponse.json({ items: await listCertifications(includeDrafts) });
   }
   return NextResponse.json({
-    services: listServices(includeDrafts),
-    projects: listProjects(includeDrafts),
-    certifications: listCertifications(includeDrafts),
+    services: await listServices(includeDrafts),
+    projects: await listProjects(includeDrafts),
+    certifications: await listCertifications(includeDrafts),
   });
 }
 
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const saved = upsertService({
+    const saved = await upsertService({
       ...parsed.data,
       slug: slugify(parsed.data.slug || parsed.data.title),
     });
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const saved = upsertProject({
+    const saved = await upsertProject({
       ...parsed.data,
       slug: slugify(parsed.data.slug || parsed.data.title),
     });
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const saved = upsertCertification(parsed.data);
+    const saved = await upsertCertification(parsed.data);
     revalidateSiteContent();
     return NextResponse.json({ item: saved });
   }

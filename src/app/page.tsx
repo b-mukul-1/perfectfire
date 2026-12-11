@@ -1,15 +1,9 @@
 import type { Metadata } from "next";
-import {
-  getSiteSettings,
-  listArticles,
-  listProducts,
-  listProjects,
-  listServices,
-} from "@/lib/db";
+import { getSiteSettings, listProducts, listProjects } from "@/lib/db";
 import { buildFaqJsonLd, buildOrganizationJsonLd, buildWebsiteJsonLd } from "@/lib/seo";
 import { PublicShell } from "@/components/PublicShell";
 import { JsonLd } from "@/components/JsonLd";
-import { HomePageContent } from "@/components/HomePageContent";
+import { HOME_FAQS, HomePageContent } from "@/components/HomePageContent";
 
 export const revalidate = 300;
 
@@ -27,35 +21,10 @@ export const metadata: Metadata = {
   },
 };
 
-const HOME_FAQS = [
-  {
-    question: "Which extinguisher suits electrical panels and server rooms?",
-    answer:
-      "CO2 extinguishers are non-conductive and leave no residue, making them a common choice for energized electrical equipment and server racks. Confirm the exact model rating before selection.",
-  },
-  {
-    question: "How do ABC Dry Powder and Foam differ?",
-    answer:
-      "ABC Dry Powder covers Class A, B, and C fires but leaves residue. Mechanical Foam suits Class A and B risks and must not be used on live electrical equipment.",
-  },
-  {
-    question: "Which Indian standards apply to fire extinguishers?",
-    answer:
-      "IS 15683:2018 covers design and performance, IS 2190:2024 covers selection and maintenance, and NBC 2016 Part 4 addresses building fire safety provisions.",
-  },
-  {
-    question: "How do I request capacities, datasheets, and pricing?",
-    answer:
-      "Send your facility type, equipment category, and quantity through the quote form or WhatsApp. We will respond with available specifications and a requirement-specific quotation.",
-  },
-];
-
-export default function HomePage() {
-  const settings = getSiteSettings();
-  const products = listProducts(false);
-  const articles = listArticles({ includeDrafts: false, limit: 3 });
-  const projects = listProjects(false);
-  const services = listServices(false);
+export default async function HomePage() {
+  const settings = await getSiteSettings();
+  const products = await listProducts(false);
+  const projects = await listProjects(false);
 
   return (
     <PublicShell>
@@ -65,9 +34,7 @@ export default function HomePage() {
       <HomePageContent
         settings={settings}
         products={products}
-        articles={articles}
         projects={projects}
-        services={services}
       />
     </PublicShell>
   );

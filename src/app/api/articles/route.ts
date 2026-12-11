@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   const category = searchParams.get("category") || undefined;
   const includeDrafts = Boolean(session) && searchParams.get("all") !== "0";
 
-  const articles = listArticles({ includeDrafts, categorySlug: category });
+  const articles = await listArticles({ includeDrafts, categorySlug: category });
   return NextResponse.json({ articles });
 }
 
@@ -80,14 +80,14 @@ export async function POST(request: Request) {
       finalSlug = `article-${Date.now()}`;
     }
 
-    const existingWithSlug = getArticleBySlug(finalSlug, true);
+    const existingWithSlug = await getArticleBySlug(finalSlug, true);
     if (existingWithSlug && existingWithSlug.id !== data.id) {
       finalSlug = `${finalSlug}-${Date.now().toString(36).slice(-4)}`;
     }
 
     const cleanHtml = sanitizeArticleHtml(data.contentHtml);
 
-    const saved = upsertArticle({
+    const saved = await upsertArticle({
       ...data,
       contentHtml: cleanHtml,
       slug: finalSlug,

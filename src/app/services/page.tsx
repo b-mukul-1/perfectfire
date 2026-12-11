@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ServicesPage() {
-  const services = listServices(false);
+export default async function ServicesPage() {
+  const services = await listServices(false);
   return (
     <PublicShell>
       <JsonLd data={buildBreadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Services", path: "/services" }])} />

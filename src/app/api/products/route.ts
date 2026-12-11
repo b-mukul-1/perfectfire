@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   const session = await getAdminSession();
   const { searchParams } = new URL(request.url);
   const includeDrafts = Boolean(session) && searchParams.get("all") !== "0";
-  return NextResponse.json({ products: listProducts(includeDrafts) });
+  return NextResponse.json({ products: await listProducts(includeDrafts) });
 }
 
 export async function POST(request: Request) {
@@ -56,12 +56,12 @@ export async function POST(request: Request) {
   }
   const data = parsed.data;
   let finalSlug = slugify(data.slug || data.name);
-  const existing = getProductBySlug(finalSlug, true);
+  const existing = await getProductBySlug(finalSlug, true);
   if (existing && existing.id !== data.id) {
     finalSlug = `${finalSlug}-${Date.now().toString(36).slice(-4)}`;
   }
 
-  const saved = upsertProduct({
+  const saved = await upsertProduct({
     ...data,
     slug: finalSlug,
     galleryImages:

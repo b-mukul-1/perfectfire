@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
+import { createClient, type Client, type InValue } from "@libsql/client";
 import { hashPassword } from "./auth";
 import {
   DEFAULT_QC_EMPTY,
@@ -34,27 +34,58 @@ import type {
   SiteSettings,
 } from "./types";
 
-const globalForDb = globalThis as unknown as {
-  __pfeDb?: DatabaseSync;
-  __pfeInitialized?: boolean;
-};
+// ---------- Connection ----------
+// Production (Vercel): set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN.
+// Local development: falls back to the SQLite file at data/perfectfire.db.
 
-function getDb(): DatabaseSync {
-  if (globalForDb.__pfeDb && globalForDb.__pfeInitialized) {
-    return globalForDb.__pfeDb;
+type SqlArg = unknown;
+
+interface Statement {
+  get(...args: SqlArg[]): Promise<Record<string, unknown> | undefined>;
+  all(...args: SqlArg[]): Promise<Record<string, unknown>[]>;
+  run(...args: SqlArg[]): Promise<{ changes: number }>;
+}
+
+interface Db {
+  client: Client;
+  prepare(sql: string): Statement;
+}
+
+function toPlainRow(row: Record<string, unknown>, columns: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const col of columns) {
+    const value = row[col];
+    out[col] = typeof value === "bigint" ? Number(value) : value;
   }
+  return out;
+}
 
-  const dataDir = path.join(process.cwd(), "data");
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
-  }
+function createDb(client: Client): Db {
+  const exec = (sql: string, args: SqlArg[]) =>
+    client.execute({ sql, args: args.map((a) => (a === undefined ? null : a)) as InValue[] });
+  return {
+    client,
+    prepare(sql: string): Statement {
+      return {
+        async get(...args) {
+          const rs = await exec(sql, args);
+          const row = rs.rows[0];
+          return row ? toPlainRow(row as unknown as Record<string, unknown>, rs.columns) : undefined;
+        },
+        async all(...args) {
+          const rs = await exec(sql, args);
+          return rs.rows.map((row) => toPlainRow(row as unknown as Record<string, unknown>, rs.columns));
+        },
+        async run(...args) {
+          const rs = await exec(sql, args);
+          return { changes: rs.rowsAffected };
+        },
+      };
+    },
+  };
+}
 
-  const dbPath = path.join(dataDir, "perfectfire.db");
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode = WAL;");
-  db.exec("PRAGMA foreign_keys = ON;");
-
-  db.exec(`
+const SCHEMA_SQL = `
     CREATE TABLE IF NOT EXISTS site_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       company_name TEXT NOT NULL,
@@ -243,42 +274,72 @@ function getDb(): DatabaseSync {
       target_slug TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
-  `);
+  `;
 
-  ensureColumn(db, "site_settings", "ga_measurement_id", "TEXT NOT NULL DEFAULT ''");
-  ensureColumn(db, "articles", "featured_image_alt", "TEXT NOT NULL DEFAULT ''");
-  ensureColumn(db, "articles", "cluster_name", "TEXT NOT NULL DEFAULT ''");
-  ensureColumn(db, "articles", "primary_keyword", "TEXT NOT NULL DEFAULT ''");
-  ensureColumn(db, "articles", "secondary_keywords", "TEXT NOT NULL DEFAULT '[]'");
-  ensureColumn(db, "articles", "search_intent", "TEXT NOT NULL DEFAULT 'Informational'");
-  ensureColumn(db, "articles", "reviewer_name", "TEXT NOT NULL DEFAULT ''");
-  ensureColumn(db, "articles", "reviewer_role", "TEXT NOT NULL DEFAULT ''");
-  ensureColumn(db, "articles", "faqs_json", "TEXT NOT NULL DEFAULT '[]'");
-  ensureColumn(db, "articles", "references_json", "TEXT NOT NULL DEFAULT '[]'");
-  ensureColumn(db, "articles", "qc_checklist_json", "TEXT NOT NULL DEFAULT '{}'");
+const globalForDb = globalThis as unknown as {
+  __pfeDbPromise?: Promise<Db>;
+};
 
-  seedIfEmpty(db);
-  globalForDb.__pfeDb = db;
-  globalForDb.__pfeInitialized = true;
+function getDb(): Promise<Db> {
+  if (!globalForDb.__pfeDbPromise) {
+    globalForDb.__pfeDbPromise = initDb().catch((err) => {
+      globalForDb.__pfeDbPromise = undefined;
+      throw err;
+    });
+  }
+  return globalForDb.__pfeDbPromise;
+}
+
+function createLibsqlClient(): Client {
+  const url = process.env.TURSO_DATABASE_URL?.trim();
+  if (url) {
+    return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN?.trim() });
+  }
+  const dataDir = path.join(process.cwd(), "data");
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  return createClient({ url: "file:data/perfectfire.db" });
+}
+
+async function initDb(): Promise<Db> {
+  const client = createLibsqlClient();
+  const db = createDb(client);
+  await client.execute("PRAGMA foreign_keys = ON;");
+  await client.executeMultiple(SCHEMA_SQL);
+
+  await ensureColumn(db, "site_settings", "ga_measurement_id", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "articles", "featured_image_alt", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "articles", "cluster_name", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "articles", "primary_keyword", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "articles", "secondary_keywords", "TEXT NOT NULL DEFAULT '[]'");
+  await ensureColumn(db, "articles", "search_intent", "TEXT NOT NULL DEFAULT 'Informational'");
+  await ensureColumn(db, "articles", "reviewer_name", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "articles", "reviewer_role", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "articles", "faqs_json", "TEXT NOT NULL DEFAULT '[]'");
+  await ensureColumn(db, "articles", "references_json", "TEXT NOT NULL DEFAULT '[]'");
+  await ensureColumn(db, "articles", "qc_checklist_json", "TEXT NOT NULL DEFAULT '{}'");
+
+  await seedIfEmpty(db);
   return db;
 }
 
-function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+async function ensureColumn(db: Db, table: string, column: string, definition: string) {
+  const cols = (await db.prepare(`PRAGMA table_info(${table})`).all()) as { name: string }[];
   if (!cols.some((c) => c.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    await db.client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }
 
-function seedIfEmpty(db: DatabaseSync) {
+async function seedIfEmpty(db: Db): Promise<void> {
   const now = new Date().toISOString();
 
   // Site settings
-  const settingsCount = db
+  const settingsCount = await db
     .prepare("SELECT COUNT(*) as c FROM site_settings")
     .get() as { c: number };
   if (settingsCount.c === 0) {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO site_settings (
         id, company_name, tagline, address_line, city, state, postal_code,
         phone, whatsapp, email, business_hours, service_areas, about_summary,
@@ -309,7 +370,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Admin user
-  const adminCount = db
+  const adminCount = await db
     .prepare("SELECT COUNT(*) as c FROM admin_users")
     .get() as { c: number };
   if (adminCount.c === 0) {
@@ -317,15 +378,19 @@ function seedIfEmpty(db: DatabaseSync) {
     let pass = process.env.ADMIN_PASSWORD?.trim();
     if (!pass) {
       pass = crypto.randomBytes(12).toString("base64url");
-      const credPath = path.join(process.cwd(), "data", ".bootstrap-admin.txt");
-      fs.writeFileSync(
-        credPath,
-        `Initial Admin Email: ${email}\nInitial Bootstrap Password: ${pass}\nChange immediately via /admin -> Website Settings.\n`,
-        { mode: 0o600 }
-      );
-      console.warn(`[PFE Bootstrap] Generated initial admin password in data/.bootstrap-admin.txt`);
+      try {
+        fs.writeFileSync(
+          path.join(process.cwd(), "data", ".bootstrap-admin.txt"),
+          `Initial Admin Email: ${email}\nInitial Bootstrap Password: ${pass}\nChange immediately via /admin -> Website Settings.\n`,
+          { mode: 0o600 }
+        );
+        console.warn(`[PFE Bootstrap] Generated initial admin password in data/.bootstrap-admin.txt`);
+      } catch {
+        // Read-only filesystems (e.g. Vercel): set ADMIN_EMAIL / ADMIN_PASSWORD instead.
+        console.warn("[PFE Bootstrap] Could not save generated admin password. Set ADMIN_EMAIL and ADMIN_PASSWORD.");
+      }
     }
-    db.prepare(
+    await db.prepare(
       `INSERT INTO admin_users (id, email, name, password_hash, role, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(
@@ -339,7 +404,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Categories
-  const catCount = db.prepare("SELECT COUNT(*) as c FROM categories").get() as {
+  const catCount = await db.prepare("SELECT COUNT(*) as c FROM categories").get() as {
     c: number;
   };
   if (catCount.c === 0) {
@@ -347,12 +412,12 @@ function seedIfEmpty(db: DatabaseSync) {
       `INSERT INTO categories (id, slug, name, description, created_at) VALUES (?, ?, ?, ?, ?)`
     );
     for (const c of INITIAL_CATEGORIES) {
-      insertCat.run(c.id, c.slug, c.name, c.description, now);
+      await insertCat.run(c.id, c.slug, c.name, c.description, now);
     }
   }
 
   // Products
-  const prodCount = db.prepare("SELECT COUNT(*) as c FROM products").get() as {
+  const prodCount = await db.prepare("SELECT COUNT(*) as c FROM products").get() as {
     c: number;
   };
   if (prodCount.c === 0) {
@@ -366,7 +431,7 @@ function seedIfEmpty(db: DatabaseSync) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const p of INITIAL_PRODUCTS) {
-      insertProd.run(
+      await insertProd.run(
         p.id,
         p.slug,
         p.name,
@@ -396,7 +461,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Services
-  const srvCount = db.prepare("SELECT COUNT(*) as c FROM services").get() as {
+  const srvCount = await db.prepare("SELECT COUNT(*) as c FROM services").get() as {
     c: number;
   };
   if (srvCount.c === 0) {
@@ -407,7 +472,7 @@ function seedIfEmpty(db: DatabaseSync) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const s of INITIAL_SERVICES) {
-      insertSrv.run(
+      await insertSrv.run(
         s.id,
         s.slug,
         s.title,
@@ -424,7 +489,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Certifications & standards
-  const certCount = db
+  const certCount = await db
     .prepare("SELECT COUNT(*) as c FROM certifications")
     .get() as { c: number };
   if (certCount.c === 0) {
@@ -435,7 +500,7 @@ function seedIfEmpty(db: DatabaseSync) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const cert of INITIAL_CERTIFICATIONS) {
-      insertCert.run(
+      await insertCert.run(
         cert.id,
         cert.title,
         cert.issuingBody,
@@ -452,7 +517,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Projects (draft templates)
-  const projCount = db.prepare("SELECT COUNT(*) as c FROM projects").get() as {
+  const projCount = await db.prepare("SELECT COUNT(*) as c FROM projects").get() as {
     c: number;
   };
   if (projCount.c === 0) {
@@ -463,7 +528,7 @@ function seedIfEmpty(db: DatabaseSync) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const pr of INITIAL_PROJECTS) {
-      insertProj.run(
+      await insertProj.run(
         pr.id,
         pr.slug,
         pr.title,
@@ -480,7 +545,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Articles (seed if empty, or enrich existing initial articles with SEO cluster data)
-  const artCount = db.prepare("SELECT COUNT(*) as c FROM articles").get() as {
+  const artCount = await db.prepare("SELECT COUNT(*) as c FROM articles").get() as {
     c: number;
   };
   if (artCount.c === 0) {
@@ -498,7 +563,7 @@ function seedIfEmpty(db: DatabaseSync) {
     for (const a of INITIAL_ARTICLES) {
       const seoTitle = "seoTitle" in a ? a.seoTitle : a.title;
       const metaDescription = "metaDescription" in a ? a.metaDescription : a.excerpt;
-      insertArt.run(
+      await insertArt.run(
         a.id,
         a.slug,
         a.title,
@@ -543,7 +608,7 @@ function seedIfEmpty(db: DatabaseSync) {
        WHERE id = ? AND (cluster_name IS NULL OR cluster_name = '')`
     );
     for (const a of INITIAL_ARTICLES) {
-      updateSeeded.run(
+      await updateSeeded.run(
         a.contentHtml.trim(),
         a.featuredImageAlt,
         a.clusterName,
@@ -561,7 +626,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Content Plans (SEO Content Planner)
-  const planCount = db.prepare("SELECT COUNT(*) as c FROM content_plans").get() as {
+  const planCount = await db.prepare("SELECT COUNT(*) as c FROM content_plans").get() as {
     c: number;
   };
   if (planCount.c === 0) {
@@ -574,7 +639,7 @@ function seedIfEmpty(db: DatabaseSync) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const cp of INITIAL_CONTENT_PLANS) {
-      insertPlan.run(
+      await insertPlan.run(
         cp.id,
         cp.topic,
         cp.clusterName,
@@ -598,7 +663,7 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Media library initial seed (built-in visual assets)
-  const mediaCount = db.prepare("SELECT COUNT(*) as c FROM media").get() as {
+  const mediaCount = await db.prepare("SELECT COUNT(*) as c FROM media").get() as {
     c: number;
   };
   if (mediaCount.c === 0) {
@@ -633,7 +698,7 @@ function seedIfEmpty(db: DatabaseSync) {
     for (const item of builtinImages) {
       const fullPath = path.join(process.cwd(), "public", "images", item.file);
       const sizeBytes = fs.existsSync(fullPath) ? fs.statSync(fullPath).size : 0;
-      insertMedia.run(
+      await insertMedia.run(
         `media-${item.file}`,
         item.file,
         `/images/${item.file}`,
@@ -647,13 +712,13 @@ function seedIfEmpty(db: DatabaseSync) {
   }
 
   // Upgrade previously seeded overly long SEO descriptions & duplicated brand suffixes
-  db.prepare(
+  await db.prepare(
     `UPDATE site_settings
      SET seo_default_description = ?
      WHERE seo_default_description LIKE 'Fire extinguisher equipment supply and technical guidance for offices, warehouses, commercial buildings, and industrial facilities across India.%'`
   ).run(INITIAL_SITE_SETTINGS.seoDefaultDescription);
 
-  db.prepare(
+  await db.prepare(
     `UPDATE products
      SET seo_title = REPLACE(seo_title, ' — Perfect Fire Engineers', '')
      WHERE seo_title LIKE '% — Perfect Fire Engineers'`
@@ -670,9 +735,9 @@ function parseJson<T>(raw: string | null | undefined, fallback: T): T {
 }
 
 // ---------- SITE SETTINGS ----------
-export function getSiteSettings(): SiteSettings {
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM site_settings WHERE id = 1").get() as Record<string, unknown>;
+export async function getSiteSettings(): Promise<SiteSettings> {
+  const db = await getDb();
+  const row = await db.prepare("SELECT * FROM site_settings WHERE id = 1").get() as Record<string, unknown>;
   return {
     id: 1,
     companyName: String(row.company_name || "Perfect Fire Engineers"),
@@ -697,11 +762,11 @@ export function getSiteSettings(): SiteSettings {
   };
 }
 
-export function updateSiteSettings(input: Partial<SiteSettings>): SiteSettings {
-  const db = getDb();
-  const current = getSiteSettings();
+export async function updateSiteSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
+  const db = await getDb();
+  const current = await getSiteSettings();
   const next = { ...current, ...input, updatedAt: new Date().toISOString() };
-  db.prepare(
+  await db.prepare(
     `UPDATE site_settings SET
       company_name = ?, tagline = ?, address_line = ?, city = ?, state = ?,
       postal_code = ?, phone = ?, whatsapp = ?, email = ?, business_hours = ?,
@@ -731,7 +796,7 @@ export function updateSiteSettings(input: Partial<SiteSettings>): SiteSettings {
     next.gaMeasurementId,
     next.updatedAt
   );
-  return getSiteSettings();
+  return await getSiteSettings();
 }
 
 // ---------- PRODUCTS ----------
@@ -765,12 +830,12 @@ function mapProduct(row: Record<string, unknown>): Product {
   };
 }
 
-export function listProducts(includeDrafts = false): Product[] {
-  const db = getDb();
+export async function listProducts(includeDrafts = false): Promise<Product[]> {
+  const db = await getDb();
   const rows = (
     includeDrafts
-      ? db.prepare("SELECT * FROM products ORDER BY sort_order ASC, created_at DESC").all()
-      : db
+      ? await db.prepare("SELECT * FROM products ORDER BY sort_order ASC, created_at DESC").all()
+      : await db
           .prepare(
             "SELECT * FROM products WHERE status = 'published' ORDER BY sort_order ASC, created_at DESC"
           )
@@ -779,34 +844,34 @@ export function listProducts(includeDrafts = false): Product[] {
   return rows.map(mapProduct);
 }
 
-export function getProductBySlug(slug: string, includeDrafts = false): Product | null {
-  const db = getDb();
+export async function getProductBySlug(slug: string, includeDrafts = false): Promise<Product | null> {
+  const db = await getDb();
   const row = (
     includeDrafts
-      ? db.prepare("SELECT * FROM products WHERE slug = ?").get(slug)
-      : db.prepare("SELECT * FROM products WHERE slug = ? AND status = 'published'").get(slug)
+      ? await db.prepare("SELECT * FROM products WHERE slug = ?").get(slug)
+      : await db.prepare("SELECT * FROM products WHERE slug = ? AND status = 'published'").get(slug)
   ) as Record<string, unknown> | undefined;
   return row ? mapProduct(row) : null;
 }
 
-export function getProductById(id: string): Product | null {
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM products WHERE id = ?").get(id) as
+export async function getProductById(id: string): Promise<Product | null> {
+  const db = await getDb();
+  const row = await db.prepare("SELECT * FROM products WHERE id = ?").get(id) as
     | Record<string, unknown>
     | undefined;
   return row ? mapProduct(row) : null;
 }
 
-export function upsertProduct(
+export async function upsertProduct(
   input: Omit<Product, "id" | "createdAt" | "updatedAt"> & { id?: string }
-): Product {
-  const db = getDb();
+): Promise<Product> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const existing = input.id ? getProductById(input.id) : null;
+  const existing = input.id ? await getProductById(input.id) : null;
   const id = existing ? existing.id : input.id || `prod-${crypto.randomUUID().slice(0, 8)}`;
 
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE products SET
         slug = ?, name = ?, category = ?, short_description = ?, description = ?,
         product_type = ?, capacity = ?, material = ?, extinguishing_agent = ?,
@@ -841,7 +906,7 @@ export function upsertProduct(
       id
     );
   } else {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO products (
         id, slug, name, category, short_description, description, product_type,
         capacity, material, extinguishing_agent, fire_classes, specs_json,
@@ -876,18 +941,18 @@ export function upsertProduct(
       now
     );
   }
-  return getProductById(id)!;
+  return (await getProductById(id))!;
 }
 
-export function deleteProduct(id: string): void {
-  const db = getDb();
-  db.prepare("DELETE FROM products WHERE id = ?").run(id);
+export async function deleteProduct(id: string): Promise<void> {
+  const db = await getDb();
+  await db.prepare("DELETE FROM products WHERE id = ?").run(id);
 }
 
 // ---------- CATEGORIES ----------
-export function listCategories(): Category[] {
-  const db = getDb();
-  const rows = db
+export async function listCategories(): Promise<Category[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM categories ORDER BY name ASC")
     .all() as Record<string, unknown>[];
   return rows.map((r) => ({
@@ -899,11 +964,11 @@ export function listCategories(): Category[] {
   }));
 }
 
-export function createCategory(input: { name: string; slug: string; description?: string }): Category {
-  const db = getDb();
+export async function createCategory(input: { name: string; slug: string; description?: string }): Promise<Category> {
+  const db = await getDb();
   const id = `cat-${crypto.randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     "INSERT INTO categories (id, slug, name, description, created_at) VALUES (?, ?, ?, ?, ?)"
   ).run(id, input.slug, input.name, input.description || "", now);
   return {
@@ -915,9 +980,9 @@ export function createCategory(input: { name: string; slug: string; description?
   };
 }
 
-export function deleteCategory(id: string): void {
-  const db = getDb();
-  db.prepare("DELETE FROM categories WHERE id = ?").run(id);
+export async function deleteCategory(id: string): Promise<void> {
+  const db = await getDb();
+  await db.prepare("DELETE FROM categories WHERE id = ?").run(id);
 }
 
 // ---------- ARTICLES ----------
@@ -961,12 +1026,12 @@ function mapArticle(row: Record<string, unknown>): Article {
   };
 }
 
-export function listArticles(options?: {
+export async function listArticles(options?: {
   includeDrafts?: boolean;
   categorySlug?: string;
   limit?: number;
-}): Article[] {
-  const db = getDb();
+}): Promise<Article[]> {
+  const db = await getDb();
   const includeDrafts = options?.includeDrafts ?? false;
   let sql = `SELECT a.* FROM articles a`;
   const params: (string | number)[] = [];
@@ -989,23 +1054,23 @@ export function listArticles(options?: {
     params.push(options.limit);
   }
 
-  const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
+  const rows = await db.prepare(sql).all(...params) as Record<string, unknown>[];
   return rows.map(mapArticle);
 }
 
-export function getArticleBySlug(slug: string, includeDrafts = false): Article | null {
-  const db = getDb();
+export async function getArticleBySlug(slug: string, includeDrafts = false): Promise<Article | null> {
+  const db = await getDb();
   const row = (
     includeDrafts
-      ? db.prepare("SELECT * FROM articles WHERE slug = ?").get(slug)
-      : db.prepare("SELECT * FROM articles WHERE slug = ? AND status = 'published'").get(slug)
+      ? await db.prepare("SELECT * FROM articles WHERE slug = ?").get(slug)
+      : await db.prepare("SELECT * FROM articles WHERE slug = ? AND status = 'published'").get(slug)
   ) as Record<string, unknown> | undefined;
   return row ? mapArticle(row) : null;
 }
 
-export function getArticleById(id: string): Article | null {
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM articles WHERE id = ?").get(id) as
+export async function getArticleById(id: string): Promise<Article | null> {
+  const db = await getDb();
+  const row = await db.prepare("SELECT * FROM articles WHERE id = ?").get(id) as
     | Record<string, unknown>
     | undefined;
   return row ? mapArticle(row) : null;
@@ -1017,15 +1082,15 @@ export function estimateReadingTime(html: string): number {
   return Math.max(1, Math.round(words / 200));
 }
 
-export function upsertArticle(
+export async function upsertArticle(
   input: Omit<Article, "id" | "createdAt" | "updatedAt" | "readingTimeMinutes"> & {
     id?: string;
     readingTimeMinutes?: number;
   }
-): Article {
-  const db = getDb();
+): Promise<Article> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const existing = input.id ? getArticleById(input.id) : null;
+  const existing = input.id ? await getArticleById(input.id) : null;
   const id = existing ? existing.id : input.id || `art-${crypto.randomUUID().slice(0, 8)}`;
 
   const publishedAt =
@@ -1038,14 +1103,14 @@ export function upsertArticle(
   // Resolve categoryName from categoryId if provided
   let categoryName = input.categoryName || "Fire Safety Awareness";
   if (input.categoryId) {
-    const catRow = db
+    const catRow = await db
       .prepare("SELECT name FROM categories WHERE id = ?")
       .get(input.categoryId) as { name: string } | undefined;
     if (catRow) categoryName = catRow.name;
   }
 
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE articles SET
         slug = ?, title = ?, excerpt = ?, content_html = ?, content_json = ?,
         featured_image = ?, featured_image_alt = ?, category_id = ?, category_name = ?,
@@ -1088,7 +1153,7 @@ export function upsertArticle(
       id
     );
   } else {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO articles (
         id, slug, title, excerpt, content_html, content_json, featured_image,
         featured_image_alt, category_id, category_name, cluster_name,
@@ -1132,18 +1197,18 @@ export function upsertArticle(
       now
     );
   }
-  return getArticleById(id)!;
+  return (await getArticleById(id))!;
 }
 
-export function deleteArticle(id: string): void {
-  const db = getDb();
-  db.prepare("DELETE FROM articles WHERE id = ?").run(id);
+export async function deleteArticle(id: string): Promise<void> {
+  const db = await getDb();
+  await db.prepare("DELETE FROM articles WHERE id = ?").run(id);
 }
 
 // ---------- MEDIA ----------
-export function listMedia(): MediaItem[] {
-  const db = getDb();
-  const rows = db
+export async function listMedia(): Promise<MediaItem[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM media ORDER BY created_at DESC")
     .all() as Record<string, unknown>[];
   return rows.map((r) => ({
@@ -1158,11 +1223,11 @@ export function listMedia(): MediaItem[] {
   }));
 }
 
-export function addMediaRecord(input: Omit<MediaItem, "id" | "createdAt">): MediaItem {
-  const db = getDb();
+export async function addMediaRecord(input: Omit<MediaItem, "id" | "createdAt">): Promise<MediaItem> {
+  const db = await getDb();
   const id = `media-${crypto.randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO media (id, filename, url, mime_type, size_bytes, alt_text, folder, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -1178,9 +1243,9 @@ export function addMediaRecord(input: Omit<MediaItem, "id" | "createdAt">): Medi
   return { id, ...input, createdAt: now };
 }
 
-export function getMediaById(id: string): MediaItem | null {
-  const db = getDb();
-  const r = db.prepare("SELECT * FROM media WHERE id = ?").get(id) as
+export async function getMediaById(id: string): Promise<MediaItem | null> {
+  const db = await getDb();
+  const r = await db.prepare("SELECT * FROM media WHERE id = ?").get(id) as
     | Record<string, unknown>
     | undefined;
   if (!r) return null;
@@ -1196,18 +1261,18 @@ export function getMediaById(id: string): MediaItem | null {
   };
 }
 
-export function deleteMediaRecord(id: string): void {
-  const db = getDb();
-  db.prepare("DELETE FROM media WHERE id = ?").run(id);
+export async function deleteMediaRecord(id: string): Promise<void> {
+  const db = await getDb();
+  await db.prepare("DELETE FROM media WHERE id = ?").run(id);
 }
 
 // ---------- SERVICES ----------
-export function listServices(includeDrafts = false): ServiceItem[] {
-  const db = getDb();
+export async function listServices(includeDrafts = false): Promise<ServiceItem[]> {
+  const db = await getDb();
   const rows = (
     includeDrafts
-      ? db.prepare("SELECT * FROM services ORDER BY sort_order ASC, created_at DESC").all()
-      : db
+      ? await db.prepare("SELECT * FROM services ORDER BY sort_order ASC, created_at DESC").all()
+      : await db
           .prepare(
             "SELECT * FROM services WHERE status = 'published' ORDER BY sort_order ASC, created_at DESC"
           )
@@ -1228,15 +1293,15 @@ export function listServices(includeDrafts = false): ServiceItem[] {
   }));
 }
 
-export function upsertService(
+export async function upsertService(
   input: Omit<ServiceItem, "id" | "createdAt" | "updatedAt"> & { id?: string }
-): ServiceItem {
-  const db = getDb();
+): Promise<ServiceItem> {
+  const db = await getDb();
   const now = new Date().toISOString();
   const id = input.id || `srv-${crypto.randomUUID().slice(0, 8)}`;
-  const existing = db.prepare("SELECT id FROM services WHERE id = ?").get(id);
+  const existing = await db.prepare("SELECT id FROM services WHERE id = ?").get(id);
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE services SET
         slug = ?, title = ?, short_description = ?, full_description = ?,
         applicable_standards = ?, status = ?, verification_note = ?,
@@ -1255,7 +1320,7 @@ export function upsertService(
       id
     );
   } else {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO services (
         id, slug, title, short_description, full_description, applicable_standards,
         status, verification_note, sort_order, created_at, updated_at
@@ -1274,7 +1339,7 @@ export function upsertService(
       now
     );
   }
-  const row = db.prepare("SELECT * FROM services WHERE id = ?").get(id) as Record<string, unknown>;
+  const row = await db.prepare("SELECT * FROM services WHERE id = ?").get(id) as Record<string, unknown>;
   return {
     id: String(row.id),
     slug: String(row.slug),
@@ -1291,12 +1356,12 @@ export function upsertService(
 }
 
 // ---------- PROJECTS ----------
-export function listProjects(includeDrafts = false): ProjectItem[] {
-  const db = getDb();
+export async function listProjects(includeDrafts = false): Promise<ProjectItem[]> {
+  const db = await getDb();
   const rows = (
     includeDrafts
-      ? db.prepare("SELECT * FROM projects ORDER BY created_at DESC").all()
-      : db
+      ? await db.prepare("SELECT * FROM projects ORDER BY created_at DESC").all()
+      : await db
           .prepare("SELECT * FROM projects WHERE status = 'published' ORDER BY created_at DESC")
           .all()
   ) as Record<string, unknown>[];
@@ -1315,15 +1380,15 @@ export function listProjects(includeDrafts = false): ProjectItem[] {
   }));
 }
 
-export function upsertProject(
+export async function upsertProject(
   input: Omit<ProjectItem, "id" | "createdAt" | "updatedAt"> & { id?: string }
-): ProjectItem {
-  const db = getDb();
+): Promise<ProjectItem> {
+  const db = await getDb();
   const now = new Date().toISOString();
   const id = input.id || `proj-${crypto.randomUUID().slice(0, 8)}`;
-  const existing = db.prepare("SELECT id FROM projects WHERE id = ?").get(id);
+  const existing = await db.prepare("SELECT id FROM projects WHERE id = ?").get(id);
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE projects SET
         slug = ?, title = ?, facility_type = ?, location = ?, description = ?,
         equipment_supplied = ?, image_url = ?, status = ?, updated_at = ?
@@ -1341,7 +1406,7 @@ export function upsertProject(
       id
     );
   } else {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO projects (
         id, slug, title, facility_type, location, description, equipment_supplied,
         image_url, status, created_at, updated_at
@@ -1360,7 +1425,7 @@ export function upsertProject(
       now
     );
   }
-  const row = db.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Record<string, unknown>;
+  const row = await db.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Record<string, unknown>;
   return {
     id: String(row.id),
     slug: String(row.slug),
@@ -1377,12 +1442,12 @@ export function upsertProject(
 }
 
 // ---------- CERTIFICATIONS ----------
-export function listCertifications(includeDrafts = false): CertificationItem[] {
-  const db = getDb();
+export async function listCertifications(includeDrafts = false): Promise<CertificationItem[]> {
+  const db = await getDb();
   const rows = (
     includeDrafts
-      ? db.prepare("SELECT * FROM certifications ORDER BY is_standard_reference DESC, created_at DESC").all()
-      : db
+      ? await db.prepare("SELECT * FROM certifications ORDER BY is_standard_reference DESC, created_at DESC").all()
+      : await db
           .prepare(
             "SELECT * FROM certifications WHERE status = 'published' ORDER BY is_standard_reference DESC, created_at DESC"
           )
@@ -1403,15 +1468,15 @@ export function listCertifications(includeDrafts = false): CertificationItem[] {
   }));
 }
 
-export function upsertCertification(
+export async function upsertCertification(
   input: Omit<CertificationItem, "id" | "createdAt" | "updatedAt"> & { id?: string }
-): CertificationItem {
-  const db = getDb();
+): Promise<CertificationItem> {
+  const db = await getDb();
   const now = new Date().toISOString();
   const id = input.id || `cert-${crypto.randomUUID().slice(0, 8)}`;
-  const existing = db.prepare("SELECT id FROM certifications WHERE id = ?").get(id);
+  const existing = await db.prepare("SELECT id FROM certifications WHERE id = ?").get(id);
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE certifications SET
         title = ?, issuing_body = ?, standard_code = ?, scope = ?,
         document_url = ?, image_url = ?, is_standard_reference = ?,
@@ -1430,7 +1495,7 @@ export function upsertCertification(
       id
     );
   } else {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO certifications (
         id, title, issuing_body, standard_code, scope, document_url, image_url,
         is_standard_reference, status, created_at, updated_at
@@ -1449,7 +1514,7 @@ export function upsertCertification(
       now
     );
   }
-  const row = db.prepare("SELECT * FROM certifications WHERE id = ?").get(id) as Record<string, unknown>;
+  const row = await db.prepare("SELECT * FROM certifications WHERE id = ?").get(id) as Record<string, unknown>;
   return {
     id: String(row.id),
     title: String(row.title),
@@ -1466,13 +1531,13 @@ export function upsertCertification(
 }
 
 // ---------- ENQUIRIES ----------
-export function createEnquiry(
+export async function createEnquiry(
   input: Omit<EnquiryItem, "id" | "status" | "createdAt">
-): EnquiryItem {
-  const db = getDb();
+): Promise<EnquiryItem> {
+  const db = await getDb();
   const id = `enq-${crypto.randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO enquiries (
       id, name, company, phone, email, location, product_or_service,
       quantity, message, source_page, status, created_at
@@ -1490,7 +1555,7 @@ export function createEnquiry(
     input.sourcePage,
     now
   );
-  recordAnalyticsEvent({
+  await recordAnalyticsEvent({
     eventType: "quote_submitted",
     path: input.sourcePage || "/contact",
     sourceSlug: input.sourcePage || "/contact",
@@ -1499,9 +1564,9 @@ export function createEnquiry(
   return { id, ...input, status: "new", createdAt: now };
 }
 
-export function listEnquiries(): EnquiryItem[] {
-  const db = getDb();
-  const rows = db
+export async function listEnquiries(): Promise<EnquiryItem[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM enquiries ORDER BY created_at DESC")
     .all() as Record<string, unknown>[];
   return rows.map((r) => ({
@@ -1520,20 +1585,20 @@ export function listEnquiries(): EnquiryItem[] {
   }));
 }
 
-export function updateEnquiryStatus(
+export async function updateEnquiryStatus(
   id: string,
   status: EnquiryItem["status"]
-): void {
-  const db = getDb();
-  db.prepare("UPDATE enquiries SET status = ? WHERE id = ?").run(status, id);
+): Promise<void> {
+  const db = await getDb();
+  await db.prepare("UPDATE enquiries SET status = ? WHERE id = ?").run(status, id);
 }
 
 // ---------- ADMIN USERS ----------
-export function findAdminByEmail(
+export async function findAdminByEmail(
   email: string
-): (AdminUser & { passwordHash: string }) | null {
-  const db = getDb();
-  const row = db
+): Promise<(AdminUser & { passwordHash: string }) | null> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT * FROM admin_users WHERE lower(email) = lower(?)")
     .get(email.trim()) as Record<string, unknown> | undefined;
   if (!row) return null;
@@ -1547,9 +1612,9 @@ export function findAdminByEmail(
   };
 }
 
-export function updateAdminPassword(userId: string, newPassword: string): void {
-  const db = getDb();
-  db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?").run(
+export async function updateAdminPassword(userId: string, newPassword: string): Promise<void> {
+  const db = await getDb();
+  await db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?").run(
     hashPassword(newPassword),
     userId
   );
@@ -1579,26 +1644,26 @@ function mapContentPlan(row: Record<string, unknown>): ContentPlanItem {
   };
 }
 
-export function listContentPlans(): ContentPlanItem[] {
-  const db = getDb();
-  const rows = db
+export async function listContentPlans(): Promise<ContentPlanItem[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM content_plans ORDER BY cluster_name ASC, target_publish_date ASC, created_at DESC")
     .all() as Record<string, unknown>[];
   return rows.map(mapContentPlan);
 }
 
-export function upsertContentPlan(
+export async function upsertContentPlan(
   input: Omit<ContentPlanItem, "id" | "createdAt" | "updatedAt"> & { id?: string }
-): ContentPlanItem {
-  const db = getDb();
+): Promise<ContentPlanItem> {
+  const db = await getDb();
   const now = new Date().toISOString();
   const existing = input.id
-    ? (db.prepare("SELECT id FROM content_plans WHERE id = ?").get(input.id) as { id: string } | undefined)
+    ? (await db.prepare("SELECT id FROM content_plans WHERE id = ?").get(input.id) as { id: string } | undefined)
     : undefined;
   const id = existing ? existing.id : input.id || `plan-${crypto.randomUUID().slice(0, 8)}`;
 
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE content_plans SET
         topic = ?, cluster_name = ?, primary_keyword = ?, secondary_keywords = ?,
         search_intent = ?, category_name = ?, status = ?, assigned_author = ?,
@@ -1626,7 +1691,7 @@ export function upsertContentPlan(
       id
     );
   } else {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO content_plans (
         id, topic, cluster_name, primary_keyword, secondary_keywords,
         search_intent, category_name, status, assigned_author, technical_reviewer,
@@ -1655,26 +1720,26 @@ export function upsertContentPlan(
     );
   }
 
-  const row = db.prepare("SELECT * FROM content_plans WHERE id = ?").get(id) as Record<string, unknown>;
+  const row = await db.prepare("SELECT * FROM content_plans WHERE id = ?").get(id) as Record<string, unknown>;
   return mapContentPlan(row);
 }
 
-export function deleteContentPlan(id: string): void {
-  const db = getDb();
-  db.prepare("DELETE FROM content_plans WHERE id = ?").run(id);
+export async function deleteContentPlan(id: string): Promise<void> {
+  const db = await getDb();
+  await db.prepare("DELETE FROM content_plans WHERE id = ?").run(id);
 }
 
 // ---------- ANALYTICS TELEMETRY ----------
-export function recordAnalyticsEvent(input: {
+export async function recordAnalyticsEvent(input: {
   eventType: string;
   path?: string;
   sourceSlug?: string;
   targetSlug?: string;
-}): void {
-  const db = getDb();
+}): Promise<void> {
+  const db = await getDb();
   const id = `evt-${crypto.randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO analytics_events (id, event_type, path, source_slug, target_slug, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run(
@@ -1687,18 +1752,18 @@ export function recordAnalyticsEvent(input: {
   );
 }
 
-export function getAnalyticsSummary(): AnalyticsSummary {
-  const db = getDb();
-  const countByType = (type: string) =>
+export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
+  const db = await getDb();
+  const countByType = async (type: string) =>
     Number(
       (
-        db
+        await db
           .prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_type = ?")
           .get(type) as { c: number }
       ).c
     );
 
-  const topPages = db
+  const topPages = await db
     .prepare(
       `SELECT path, COUNT(*) as c FROM analytics_events
        WHERE event_type IN ('blog_view', 'product_view')
@@ -1706,7 +1771,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
     )
     .all() as { path: string; c: number }[];
 
-  const topPaths = db
+  const topPaths = await db
     .prepare(
       `SELECT source_slug, target_slug, COUNT(*) as c FROM analytics_events
        WHERE event_type = 'blog_to_product_click'
@@ -1714,17 +1779,17 @@ export function getAnalyticsSummary(): AnalyticsSummary {
     )
     .all() as { source_slug: string; target_slug: string; c: number }[];
 
-  const recentRows = db
+  const recentRows = await db
     .prepare("SELECT * FROM analytics_events ORDER BY created_at DESC LIMIT 15")
     .all() as Record<string, unknown>[];
 
   return {
-    blogViews: countByType("blog_view"),
-    blogToProductClicks: countByType("blog_to_product_click"),
-    blogToQuoteClicks: countByType("blog_to_quote_click"),
-    productViews: countByType("product_view"),
+    blogViews: await countByType("blog_view"),
+    blogToProductClicks: await countByType("blog_to_product_click"),
+    blogToQuoteClicks: await countByType("blog_to_quote_click"),
+    productViews: await countByType("product_view"),
     quoteSubmissions: Number(
-      (db.prepare("SELECT COUNT(*) as c FROM enquiries").get() as { c: number }).c
+      (await db.prepare("SELECT COUNT(*) as c FROM enquiries").get() as { c: number }).c
     ),
     topLandingPages: topPages.map((r) => ({ path: r.path, count: Number(r.c) })),
     topBlogToProductPaths: topPaths.map((r) => ({

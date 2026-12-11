@@ -23,8 +23,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function CertificationsPage() {
-  const all = listCertifications(false);
+export default async function CertificationsPage() {
+  const all = await listCertifications(false);
   const standards = all.filter((c) => c.isStandardReference);
   const companyDocs = all.filter((c) => !c.isStandardReference);
   const shortScopes: Record<string, string> = {

@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const admin = findAdminByEmail(session.email);
+  const admin = await findAdminByEmail(session.email);
   if (!admin || !verifyPassword(parsed.data.currentPassword, admin.passwordHash)) {
     return NextResponse.json(
       { error: "Current password is incorrect." },
@@ -34,6 +34,6 @@ export async function POST(request: Request) {
     );
   }
 
-  updateAdminPassword(admin.id, parsed.data.newPassword);
+  await updateAdminPassword(admin.id, parsed.data.newPassword);
   return NextResponse.json({ ok: true, message: "Password updated successfully." });
 }

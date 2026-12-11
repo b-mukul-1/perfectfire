@@ -4,7 +4,7 @@ import { getSiteUrl } from "@/lib/seo";
 
 export const revalidate = 300;
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
   const now = new Date();
 
@@ -20,16 +20,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/privacy-policy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  const productRoutes: MetadataRoute.Sitemap = listProducts(false).map((p) => ({
+  const productRoutes: MetadataRoute.Sitemap = (await listProducts(false)).map((p) => ({
     url: `${baseUrl}/products/${p.slug}`,
     lastModified: new Date(p.updatedAt),
     changeFrequency: "weekly",
     priority: 0.85,
   }));
 
-  const articleRoutes: MetadataRoute.Sitemap = listArticles({
+  const articleRoutes: MetadataRoute.Sitemap = (await listArticles({
     includeDrafts: false,
-  }).map((a) => ({
+  })).map((a) => ({
     url: `${baseUrl}/blog/${a.slug}`,
     lastModified: new Date(a.updatedAt),
     changeFrequency: "weekly",

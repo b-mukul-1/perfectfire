@@ -22,9 +22,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BlogPage() {
-  const articles = listArticles({ includeDrafts: false });
-  const categories = listCategories();
+export default async function BlogPage() {
+  const articles = await listArticles({ includeDrafts: false });
+  const categories = await listCategories();
 
   return (
     <PublicShell>

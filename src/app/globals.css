@@ -22,7 +22,7 @@
   --color-soft-grey: var(--soft-grey);
   --color-charcoal: var(--charcoal);
   --font-sans: var(--font-ibm-plex), -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: var(--font-space-grotesk), var(--font-ibm-plex), sans-serif;
+  --font-display: var(--font-archivo), var(--font-ibm-plex), sans-serif;
   --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -44,7 +44,8 @@ h3,
 h4,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
 }
 
 /* Editorial article prose styling */
@@ -147,6 +148,156 @@ h4,
   font-weight: 600;
 }
 
+/* ---------- Intro gate ---------- */
+.intro-gate {
+  display: none;
+}
+
+html[data-gate="open"] .intro-gate {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: pointer;
+  animation: gate-release 0.01s linear 2.35s forwards;
+}
+
+.gate-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+  background-color: #0d1826;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 96px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.25));
+  will-change: transform;
+}
+
+.gate-door-left {
+  left: 0;
+  box-shadow: inset -40px 0 60px -30px rgba(0, 0, 0, 0.6);
+  animation: door-left 1.05s cubic-bezier(0.77, 0, 0.18, 1) 1.3s forwards;
+}
+
+.gate-door-right {
+  right: 0;
+  box-shadow: inset 40px 0 60px -30px rgba(0, 0, 0, 0.6);
+  animation: door-right 1.05s cubic-bezier(0.77, 0, 0.18, 1) 1.3s forwards;
+}
+
+/* Each door holds a full-viewport copy of the face, clipped at the seam,
+   so the wordmark splits and travels with the doors. */
+.gate-door-inner {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gate-door-left .gate-door-inner {
+  left: 0;
+}
+
+.gate-door-right .gate-door-inner {
+  right: 0;
+}
+
+.gate-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 0 1.5rem;
+  text-align: center;
+  opacity: 0;
+  animation: face-in 0.6s ease-out 0.2s forwards;
+}
+
+.gate-line {
+  color: #e8eef5;
+  font-size: clamp(1.35rem, 3.4vw, 2.4rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.gate-gauge {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.gate-gauge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f36b32;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: gauge-fill 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.4s forwards;
+}
+
+.gate-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(180deg, transparent, #f36b32 20%, #ffb11a 50%, #f36b32 80%, transparent);
+  box-shadow: 0 0 18px 2px rgba(243, 107, 50, 0.55);
+  transform: scaleY(0);
+  animation:
+    seam-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards,
+    seam-fade 0.35s ease-in 1.3s forwards;
+}
+
+@keyframes face-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes gauge-fill { to { transform: scaleX(1); } }
+@keyframes seam-grow { to { transform: scaleY(1); } }
+@keyframes seam-fade { to { opacity: 0; } }
+@keyframes door-left { to { transform: translateX(-100%); } }
+@keyframes door-right { to { transform: translateX(100%); } }
+@keyframes gate-release { to { visibility: hidden; pointer-events: none; } }
+
+/* ---------- Hero entrance (one orchestrated moment) ---------- */
+.hero-settle {
+  animation: hero-settle 2.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-rise {
+  animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--rise-delay, 0s);
+}
+
+html[data-intro] .hero-settle {
+  animation-delay: 1.3s;
+}
+
+html[data-intro] .hero-rise {
+  animation-delay: calc(var(--rise-delay, 0s) + 1.75s);
+}
+
+@keyframes hero-settle {
+  from { transform: scale(1.08); }
+  to { transform: scale(1); }
+}
+
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Focus ring accessibility */
 :focus-visible {
   outline: 3px solid #f36b32;
@@ -162,9 +313,10 @@ h4,
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
+  /* The intro gate is a short, one-time slide that is always shown. */
+  *:not(.intro-gate, .intro-gate *),
+  *:not(.intro-gate *)::before,
+  *:not(.intro-gate *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;

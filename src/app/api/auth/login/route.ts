@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const admin = findAdminByEmail(parsed.data.email);
+    const admin = await findAdminByEmail(parsed.data.email);
     if (!admin || !verifyPassword(parsed.data.password, admin.passwordHash)) {
       return NextResponse.json(
         { error: "Invalid email or password." },

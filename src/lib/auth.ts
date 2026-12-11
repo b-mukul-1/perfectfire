@@ -9,17 +9,23 @@ function getSessionSecret(): string {
   if (process.env.ADMIN_SESSION_SECRET && process.env.ADMIN_SESSION_SECRET.length >= 16) {
     return process.env.ADMIN_SESSION_SECRET;
   }
-  const dataDir = path.join(process.cwd(), "data");
-  const secretFile = path.join(dataDir, ".session-secret");
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  // Local development fallback: persist a generated secret in data/.
+  // On read-only hosts (Vercel) ADMIN_SESSION_SECRET must be set instead.
+  try {
+    const dataDir = path.join(process.cwd(), "data");
+    const secretFile = path.join(dataDir, ".session-secret");
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    if (fs.existsSync(secretFile)) {
+      return fs.readFileSync(secretFile, "utf8").trim();
+    }
+    const generated = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    throw new Error("ADMIN_SESSION_SECRET (16+ characters) must be set on this host.");
   }
-  if (fs.existsSync(secretFile)) {
-    return fs.readFileSync(secretFile, "utf8").trim();
-  }
-  const generated = crypto.randomBytes(32).toString("hex");
-  fs.writeFileSync(secretFile, generated, { mode: 0o600 });
-  return generated;
 }
 
 export function hashPassword(password: string): string {

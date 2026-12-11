@@ -13,7 +13,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ media: listMedia() });
+  return NextResponse.json({ media: await listMedia() });
 }
 
 export async function POST(request: Request) {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     const stored = await uploadMediaFile(file, folder);
-    const record = addMediaRecord({
+    const record = await addMediaRecord({
       filename: stored.filename,
       url: stored.url,
       mimeType: stored.mimeType,
@@ -67,10 +67,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Missing media id." }, { status: 400 });
   }
 
-  const record = getMediaById(id);
+  const record = await getMediaById(id);
   if (record && record.folder !== "stock") {
     await deleteStoredMediaFile(record.folder, record.filename);
   }
-  deleteMediaRecord(id);
+  await deleteMediaRecord(id);
   return NextResponse.json({ ok: true });
 }

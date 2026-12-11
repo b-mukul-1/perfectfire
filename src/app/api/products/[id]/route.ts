@@ -37,7 +37,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const existing = getProductById(id);
+  const existing = await getProductById(id);
   if (!existing) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
@@ -51,7 +51,7 @@ export async function PATCH(
     );
   }
   const body = parsed.data;
-  const updated = upsertProduct({
+  const updated = await upsertProduct({
     ...existing,
     ...body,
     slug: body.slug ? slugify(body.slug) || existing.slug : existing.slug,
@@ -73,11 +73,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;
-  const existing = getProductById(id);
+  const existing = await getProductById(id);
   if (!existing) {
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
-  deleteProduct(id);
+  await deleteProduct(id);
   revalidateSiteContent([`/products/${existing.slug}`]);
   return NextResponse.json({ ok: true });
 }

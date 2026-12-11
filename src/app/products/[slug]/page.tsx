@@ -19,7 +19,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug, false);
+  const product = await getProductBySlug(slug, false);
   if (!product) {
     return { title: "Product Not Found" };
   }
@@ -41,16 +41,16 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug, false);
+  const product = await getProductBySlug(slug, false);
   if (!product) {
     notFound();
   }
 
-  const settings = getSiteSettings();
-  const relatedProducts = listProducts(false)
+  const settings = await getSiteSettings();
+  const relatedProducts = (await listProducts(false))
     .filter((p) => p.id !== product.id)
     .slice(0, 3);
-  const relatedGuides = listArticles({ includeDrafts: false })
+  const relatedGuides = (await listArticles({ includeDrafts: false }))
     .filter((a) => a.contentHtml.includes(`/products/${product.slug}`))
     .slice(0, 3);
 

@@ -11,8 +11,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy-policy" },
 };
 
-export default function PrivacyPolicyPage() {
-  const settings = getSiteSettings();
+export default async function PrivacyPolicyPage() {
+  const settings = await getSiteSettings();
 
   return (
     <PublicShell>

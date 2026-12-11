@@ -29,8 +29,8 @@ export default async function ContactPage({
   searchParams: Promise<{ product?: string }>;
 }) {
   const { product } = await searchParams;
-  const settings = getSiteSettings();
-  const products = listProducts(false);
+  const settings = await getSiteSettings();
+  const products = await listProducts(false);
 
   const hasAddress = Boolean(settings.addressLine.trim());
   const hasPhone = Boolean(settings.phone.trim());

@@ -59,7 +59,7 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const article = getArticleById(id);
+  const article = await getArticleById(id);
   if (!article) {
     return NextResponse.json({ error: "Article not found." }, { status: 404 });
   }
@@ -75,7 +75,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const existing = getArticleById(id);
+  const existing = await getArticleById(id);
   if (!existing) {
     return NextResponse.json({ error: "Article not found." }, { status: 404 });
   }
@@ -95,7 +95,7 @@ export async function PATCH(
       ? sanitizeArticleHtml(body.contentHtml)
       : existing.contentHtml;
 
-  const updated = upsertArticle({
+  const updated = await upsertArticle({
     id: existing.id,
     slug: nextSlug || existing.slug,
     title: body.title ?? existing.title,
@@ -142,11 +142,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;
-  const existing = getArticleById(id);
+  const existing = await getArticleById(id);
   if (!existing) {
     return NextResponse.json({ error: "Article not found." }, { status: 404 });
   }
-  deleteArticle(id);
+  await deleteArticle(id);
   revalidateSiteContent([`/blog/${existing.slug}`]);
   return NextResponse.json({ ok: true });
 }

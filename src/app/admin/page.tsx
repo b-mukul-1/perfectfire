@@ -34,15 +34,15 @@ export default async function AdminPage() {
         name: session.name,
         role: session.role,
       }}
-      initialSettings={getSiteSettings()}
-      initialArticles={listArticles({ includeDrafts: true })}
-      initialCategories={listCategories()}
-      initialProducts={listProducts(true)}
-      initialMedia={listMedia()}
-      initialEnquiries={listEnquiries()}
-      initialServices={listServices(true)}
-      initialProjects={listProjects(true)}
-      initialCertifications={listCertifications(true)}
+      initialSettings={await getSiteSettings()}
+      initialArticles={await listArticles({ includeDrafts: true })}
+      initialCategories={await listCategories()}
+      initialProducts={await listProducts(true)}
+      initialMedia={await listMedia()}
+      initialEnquiries={await listEnquiries()}
+      initialServices={await listServices(true)}
+      initialProjects={await listProjects(true)}
+      initialCertifications={await listCertifications(true)}
     />
   );
 }

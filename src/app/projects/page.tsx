@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ProjectsPage() {
-  const projects = listProjects(false);
+export default async function ProjectsPage() {
+  const projects = await listProjects(false);
   const hasProjects = projects.length > 0;
   return (
     <PublicShell>

@@ -34,7 +34,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const { preview } = await searchParams;
   const isAdminPreview = preview === "1" ? Boolean(await getAdminSession()) : false;
-  const article = getArticleBySlug(slug, isAdminPreview);
+  const article = await getArticleBySlug(slug, isAdminPreview);
 
   if (!article) {
     return { title: "Article Not Found" };
@@ -73,14 +73,14 @@ export default async function BlogArticlePage({
   const { slug } = await params;
   const { preview } = await searchParams;
   const isAdminPreview = preview === "1" ? Boolean(await getAdminSession()) : false;
-  const article = getArticleBySlug(slug, isAdminPreview);
+  const article = await getArticleBySlug(slug, isAdminPreview);
 
   if (!article) {
     notFound();
   }
 
-  const settings = getSiteSettings();
-  const allPublished = listArticles({ includeDrafts: false }).filter(
+  const settings = await getSiteSettings();
+  const allPublished = (await listArticles({ includeDrafts: false })).filter(
     (a) => a.id !== article.id
   );
   const sameClusterArticles = allPublished.filter(
@@ -90,7 +90,7 @@ export default async function BlogArticlePage({
     sameClusterArticles.length > 0
       ? sameClusterArticles.slice(0, 3)
       : allPublished.slice(0, 3);
-  const products = listProducts(false).slice(0, 4);
+  const products = (await listProducts(false)).slice(0, 4);
 
   const publishedDate = article.publishedAt || article.createdAt;
   const modifiedDate = article.updatedAt;

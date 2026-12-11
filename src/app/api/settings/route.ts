@@ -30,7 +30,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const settings = getSiteSettings();
+  const settings = await getSiteSettings();
   return NextResponse.json({ settings });
 }
 
@@ -51,7 +51,7 @@ export async function PUT(request: Request) {
         { status: 400 }
       );
     }
-    const updated = updateSiteSettings(parsed.data);
+    const updated = await updateSiteSettings(parsed.data);
     revalidateSiteContent();
     return NextResponse.json({ settings: updated });
   } catch {
