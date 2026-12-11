@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:migrate-turso": "node scripts/migrate-to-turso.mjs"
+    "db:migrate-turso": "node --env-file-if-exists=.env.local scripts/migrate-to-turso.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

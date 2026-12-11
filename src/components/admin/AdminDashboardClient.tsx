@@ -21,6 +21,7 @@ import {
   type ConfirmationOptions,
 } from "./ConfirmDialog";
 import { ProductManagerPanel } from "./ProductManagerPanel";
+import { EnquiriesPanel } from "./EnquiriesPanel";
 import {
   VerificationEntitiesPanel,
   WebsiteAndSeoSettingsPanel,
@@ -1475,71 +1476,25 @@ export function AdminDashboardClient({
 
         {/* ENQUIRIES TAB */}
         {tab === "enquiries" && (
-          <div className="space-y-6">
-            <div>
-              <h1 className="font-display text-2xl font-bold text-[#101C2C]">
-                Customer Quote Enquiries
-              </h1>
-              <p className="text-sm text-[#526171]">
-                Track incoming quotation requests from product pages and contact
-                forms.
-              </p>
-            </div>
-
-            <div className="bg-white border border-[#D8E0E8] divide-y divide-[#D8E0E8]">
-              {enquiries.length === 0 ? (
-                <p className="p-6 text-sm text-[#526171]">
-                  No enquiries recorded yet.
-                </p>
-              ) : (
-                enquiries.map((enq) => (
-                  <div key={enq.id} className="p-5 space-y-3">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h2 className="font-display text-lg font-bold text-[#101C2C]">
-                          {enq.name} {enq.company ? `· ${enq.company}` : ""}
-                        </h2>
-                        <p className="text-xs text-[#526171]">
-                          {enq.phone} · {enq.email} ·{" "}
-                          {enq.location || "No location provided"} ·{" "}
-                          {new Date(enq.createdAt).toLocaleString("en-IN")}
-                        </p>
-                      </div>
-                      <select
-                        value={enq.status}
-                        onChange={async (e) => {
-                          const status = e.target.value as EnquiryItem["status"];
-                          await fetch("/api/enquiries", {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ id: enq.id, status }),
-                          });
-                          await refreshAll();
-                          showToast(`Enquiry marked ${status}.`);
-                        }}
-                        className="px-3 py-1.5 text-xs font-mono border border-[#CBD5E1] rounded-xs bg-[#F2F5F7]"
-                      >
-                        <option value="new">NEW</option>
-                        <option value="reviewed">REVIEWED</option>
-                        <option value="quoted">QUOTED</option>
-                        <option value="archived">ARCHIVED</option>
-                      </select>
-                    </div>
-                    <div className="flex flex-wrap gap-4 text-xs font-mono text-[#17283B]">
-                      <span>
-                        Interest: {enq.productOrService || "General"}
-                      </span>
-                      {enq.quantity && <span>Quantity: {enq.quantity}</span>}
-                      <span>Source: {enq.sourcePage}</span>
-                    </div>
-                    <p className="text-sm text-[#202A35] bg-[#F2F5F7] p-3 border border-[#E2E8F0]">
-                      {enq.message}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+          <EnquiriesPanel
+            enquiries={enquiries}
+            settings={settings}
+            onToast={showToast}
+            onStatusChange={async (id, status, silent) => {
+              setEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)));
+              const res = await fetch("/api/enquiries", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id, status }),
+              });
+              if (!res.ok) {
+                showToast("Could not update status. Please try again.");
+                await refreshAll();
+                return;
+              }
+              if (!silent) showToast("Status updated.");
+            }}
+          />
         )}
 
         {/* VERIFICATION TAB */}
