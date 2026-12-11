@@ -2,12 +2,24 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from "@/lib/phone";
 
 interface EnquiryFormProps {
   defaultProduct?: string;
   sourcePage?: string;
   productOptions?: string[];
   compact?: boolean;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+
+/** Keep only digits a user would type for an Indian mobile (drops +91 / 0 prefixes). */
+function cleanPhoneInput(raw: string) {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("0091")) digits = digits.slice(4);
+  else if (digits.length > 10 && digits.startsWith("91")) digits = digits.slice(2);
+  else if (digits.length > 10 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, 10);
 }
 
 export function EnquiryForm({
@@ -18,14 +30,13 @@ export function EnquiryForm({
     "ABC / Dry Powder Fire Extinguishers",
     "Foam Fire Extinguishers",
     "Water-Mist Fire Suppression Equipment",
-    "Equipment Selection & Supply Guidance",
-    "Multiple Equipment Categories / Bulk Order",
   ],
   compact = false,
 }: EnquiryFormProps) {
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
   const [productOrService, setProductOrService] = useState(defaultProduct);
@@ -37,6 +48,12 @@ export function EnquiryForm({
   const [error, setError] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
+  // A preselected product from a link must appear in the list, or the select shows blank.
+  const options =
+    defaultProduct && !productOptions.includes(defaultProduct) ? [defaultProduct, ...productOptions] : productOptions;
+  const phoneValid = normalizeIndianMobile(phone) !== null;
+  const showPhoneError = phoneTouched && phone.length > 0 && !phoneValid;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -45,16 +62,17 @@ export function EnquiryForm({
       setError("Please enter your full name.");
       return;
     }
-    if (phone.trim().length < 7) {
-      setError("Please enter a valid contact phone number.");
+    if (!phoneValid) {
+      setPhoneTouched(true);
+      setError(INDIAN_MOBILE_ERROR);
       return;
     }
-    if (!email.includes("@")) {
+    if (!EMAIL_PATTERN.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
     if (message.trim().length < 8) {
-      setError("Please describe your requirement or facility type (at least 8 characters).");
+      setError("Please describe your requirement (at least 8 characters).");
       return;
     }
 
@@ -67,7 +85,7 @@ export function EnquiryForm({
           name,
           company,
           phone,
-          email,
+          email: email.trim(),
           location,
           productOrService,
           quantity,
@@ -85,6 +103,7 @@ export function EnquiryForm({
       setName("");
       setCompany("");
       setPhone("");
+      setPhoneTouched(false);
       setEmail("");
       setLocation("");
       setQuantity("");
@@ -98,27 +117,21 @@ export function EnquiryForm({
 
   if (submittedId) {
     return (
-      <div
-        role="status"
-        className="bg-[#17283B] border border-[#2C445F] rounded-sm p-6 sm:p-8 text-white"
-      >
+      <div role="status" className="bg-[#17283B] border border-[#2C445F] rounded-sm p-6 sm:p-8 text-white">
         <div className="flex items-start gap-3">
           <CheckCircle2 className="w-6 h-6 text-[#F36B32] shrink-0 mt-0.5" />
           <div className="space-y-2">
-            <h3 className="font-display text-xl font-semibold">
-              Quotation Enquiry Recorded
-            </h3>
+            <h3 className="font-display text-xl font-semibold">Thank you, we have your request</h3>
             <p className="text-sm text-[#C8D4E2] leading-relaxed">
-              Thank you for contacting Perfect Fire Engineers. Your requirement has been
-              logged (Reference: <span className="font-mono text-white">{submittedId}</span>)
-              for technical review and quotation follow-up.
+              Our team will contact you on your mobile or WhatsApp shortly. Your reference is{" "}
+              <span className="font-mono text-white">{submittedId}</span>.
             </p>
             <button
               type="button"
               onClick={() => setSubmittedId(null)}
               className="mt-2 inline-flex items-center min-h-[44px] px-4 py-2 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-sm transition-colors"
             >
-              Submit Another Enquiry
+              Send another request
             </button>
           </div>
         </div>
@@ -152,6 +165,8 @@ export function EnquiryForm({
             name="name"
             type="text"
             required
+            autoComplete="name"
+            maxLength={120}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Your full name"
@@ -167,27 +182,46 @@ export function EnquiryForm({
             id="enq-company"
             name="company"
             type="text"
+            autoComplete="organization"
+            maxLength={160}
             value={company}
             onChange={(e) => setCompany(e.target.value)}
-            placeholder="Business or facility name"
+            placeholder="Business, society or building name"
             className={inputClass}
           />
         </div>
 
         <div>
           <label htmlFor="enq-phone" className={labelClass}>
-            Phone <span className="text-[#D93636]">*</span>
+            Mobile number <span className="text-[#D93636]">*</span>
           </label>
-          <input
-            id="enq-phone"
-            name="phone"
-            type="tel"
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+91 ..."
-            className={inputClass}
-          />
+          <div
+            className={`flex rounded-sm border bg-white focus-within:border-[#F36B32] ${
+              showPhoneError ? "border-[#D93636]" : "border-[#CBD5E1]"
+            }`}
+          >
+            <span className="inline-flex items-center border-r border-[#E2E8F0] bg-[#F7F9FB] px-3 text-sm font-medium text-[#17283B] select-none">
+              +91
+            </span>
+            <input
+              id="enq-phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              required
+              value={phone}
+              onChange={(e) => setPhone(cleanPhoneInput(e.target.value))}
+              onBlur={() => setPhoneTouched(true)}
+              placeholder="98XXXXXXXX"
+              aria-invalid={showPhoneError}
+              aria-describedby="enq-phone-hint"
+              className="w-full min-w-0 rounded-sm bg-transparent px-3.5 py-2.5 text-sm text-[#101C2C] placeholder:text-[#64748B] focus:outline-none"
+            />
+          </div>
+          <p id="enq-phone-hint" className={`mt-1 text-xs ${showPhoneError ? "text-[#B91C1C]" : "text-[#64748B]"}`}>
+            {showPhoneError ? INDIAN_MOBILE_ERROR : "Indian mobile. We reply on WhatsApp."}
+          </p>
         </div>
 
         <div>
@@ -199,6 +233,8 @@ export function EnquiryForm({
             name="email"
             type="email"
             required
+            autoComplete="email"
+            maxLength={160}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
@@ -214,6 +250,7 @@ export function EnquiryForm({
             id="enq-location"
             name="location"
             type="text"
+            maxLength={160}
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             placeholder="e.g. West Delhi, Gurugram, Noida"
@@ -223,15 +260,16 @@ export function EnquiryForm({
 
         <div>
           <label htmlFor="enq-quantity" className={labelClass}>
-            Estimated Quantity
+            Size or quantity
           </label>
           <input
             id="enq-quantity"
             name="quantity"
             type="text"
+            maxLength={100}
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
-            placeholder="e.g. 12 units (optional)"
+            placeholder="e.g. 4 floors, 20,000 sq ft, 12 units"
             className={inputClass}
           />
         </div>
@@ -239,7 +277,7 @@ export function EnquiryForm({
 
       <div>
         <label htmlFor="enq-product" className={labelClass}>
-          Product or Service Required
+          Service or product
         </label>
         <select
           id="enq-product"
@@ -248,8 +286,8 @@ export function EnquiryForm({
           onChange={(e) => setProductOrService(e.target.value)}
           className={inputClass}
         >
-          <option value="">Select equipment or guidance area...</option>
-          {productOptions.map((opt) => (
+          <option value="">Select a service or product...</option>
+          {options.map((opt) => (
             <option key={opt} value={opt}>
               {opt}
             </option>
@@ -259,16 +297,17 @@ export function EnquiryForm({
 
       <div>
         <label htmlFor="enq-message" className={labelClass}>
-          Requirement Details <span className="text-[#D93636]">*</span>
+          Requirement details <span className="text-[#D93636]">*</span>
         </label>
         <textarea
           id="enq-message"
           name="message"
           required
+          maxLength={4000}
           rows={compact ? 3 : 4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Describe your premises type (office, warehouse, factory, showroom), preferred extinguisher types, or datasheet request..."
+          placeholder="Type of building, what you need (new installation, AMC, NOC, refilling...) and any timeline"
           className={inputClass}
         />
       </div>
@@ -292,7 +331,7 @@ export function EnquiryForm({
         className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 rounded-sm transition-colors"
       >
         {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-        <span>{submitting ? "Sending Request..." : "Request a Quote"}</span>
+        <span>{submitting ? "Sending..." : "Request a quote"}</span>
       </button>
     </form>
   );

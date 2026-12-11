@@ -1,18 +1,40 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
-import { createEnquiry, listEnquiries, updateEnquiryStatus } from "@/lib/db";
+import { countRecentEnquiriesByPhone, createEnquiry, listEnquiries, updateEnquiryStatus } from "@/lib/db";
+import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from "@/lib/phone";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { notifyNewEnquiry } from "@/lib/notify";
 
+const LINK_PATTERN = /(https?:\/\/|www\.|\.(com|net|org|ru|xyz|top|info)\b)/i;
+
 const enquirySchema = z.object({
-  name: z.string().trim().min(2, "Please enter your name (minimum 2 characters).").max(120),
-  company: z.string().trim().max(160).optional().default(""),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please enter your name (minimum 2 characters).")
+    .max(120)
+    .refine((v) => !LINK_PATTERN.test(v), "Please enter your name without web links.")
+    .refine((v) => /\p{L}/u.test(v), "Please enter your name."),
+  company: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .default("")
+    .refine((v) => !LINK_PATTERN.test(v), "Please enter the company name without web links."),
   phone: z
     .string()
     .trim()
-    .min(7, "Please enter a valid contact phone number.")
-    .max(30),
+    .max(30)
+    .transform((v, ctx) => {
+      const normalized = normalizeIndianMobile(v);
+      if (!normalized) {
+        ctx.addIssue({ code: "custom", message: INDIAN_MOBILE_ERROR });
+        return z.NEVER;
+      }
+      return normalized;
+    }),
   email: z.string().trim().email("Please enter a valid email address.").max(160),
   location: z.string().trim().max(160).optional().default(""),
   productOrService: z.string().trim().max(200).optional().default(""),
@@ -20,8 +42,9 @@ const enquirySchema = z.object({
   message: z
     .string()
     .trim()
-    .min(8, "Please briefly describe your equipment or project requirement.")
-    .max(4000),
+    .min(8, "Please briefly describe your requirement.")
+    .max(4000)
+    .refine((v) => (v.match(/https?:\/\/|www\./gi) || []).length <= 2, "Please remove the extra web links from your message."),
   sourcePage: z.string().trim().max(200).optional().default("/"),
   website: z.string().optional().default(""), // honeypot
 });
@@ -71,6 +94,15 @@ export async function POST(request: Request) {
 
     const { website: _honeypot, ...cleanData } = parsed.data;
     void _honeypot;
+
+    // Same number, many requests: works across all server instances.
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    if ((await countRecentEnquiriesByPhone(cleanData.phone, since)) >= 3) {
+      return NextResponse.json(
+        { error: "We already have your recent enquiries. Our team will contact you soon, or message us on WhatsApp." },
+        { status: 429 }
+      );
+    }
 
     const created = await createEnquiry(cleanData);
     await notifyNewEnquiry(created);

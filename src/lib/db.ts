@@ -1531,6 +1531,15 @@ export async function upsertCertification(
 }
 
 // ---------- ENQUIRIES ----------
+/** Enquiries from this phone number since the given time (spam guard). */
+export async function countRecentEnquiriesByPhone(phone: string, sinceIso: string): Promise<number> {
+  const db = await getDb();
+  const row = (await db
+    .prepare("SELECT COUNT(*) as c FROM enquiries WHERE phone = ? AND created_at >= ?")
+    .get(phone, sinceIso)) as { c: number } | undefined;
+  return Number(row?.c ?? 0);
+}
+
 export async function createEnquiry(
   input: Omit<EnquiryItem, "id" | "status" | "createdAt">
 ): Promise<EnquiryItem> {
