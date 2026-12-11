@@ -29,11 +29,12 @@ Public catalogue leads mention the categories below. Before publishing model-lev
 - [ ] **Genuine Product Photography:** Replace studio editorial renders with manufacturer-approved or in-house photographed equipment images.
 
 ## 4. Confirmed Services
-Do not publish service pages unless confirmed. Currently, only **Equipment Selection & Supply Guidance** is published; unconfirmed service leads remain as Drafts in `/admin`:
-- [ ] Confirm whether you provide **Fire Extinguisher Refilling & Recharging**.
-- [ ] Confirm whether you provide **Annual Maintenance Contracts (AMC) & Periodic Inspection**.
-- [ ] Confirm whether you provide **On-Site Fire Safety Installation / Commissioning** (hydrants, sprinklers, alarms).
-- [ ] Confirm whether you provide **Fire Safety Audits, Training, or Delhi Fire Service NOC Liaisoning**.
+Confirmed by the owner on December 11, 2026: the business handles complete fire protection work, including full installation. Published on `/services` (content in `src/lib/solutions.ts`):
+- [x] Fire hydrant systems, sprinkler systems, fire pumps and pump rooms
+- [x] Fire alarm and detection; signage and emergency lighting
+- [x] Gas suppression, kitchen fire suppression, fire extinguishers (supply, refilling, testing)
+- [x] Fire audit and NOC support, AMC and maintenance, training and mock drills
+- [ ] Remove any service above that is not offered, and confirm service areas for installation work.
 
 ## 5. Certifications, Approvals & OEM Authorizations
 - [ ] **BIS / ISI Mark License Numbers** (or authorized dealer letters from BIS-certified OEM manufacturers under IS 15683:2018 / IS 2190:2024).

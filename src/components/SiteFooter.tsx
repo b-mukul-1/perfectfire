@@ -1,23 +1,23 @@
 import React from "react";
 import Link from "next/link";
 import { BrandMark } from "./BrandMark";
-import type { Product, SiteSettings } from "@/lib/types";
+import type { SiteSettings } from "@/lib/types";
+import { SOLUTIONS } from "@/lib/solutions";
 
 interface SiteFooterProps {
   settings: SiteSettings;
-  products: Product[];
 }
 
 const COMPANY_LINKS = [
   { href: "/about", label: "About us" },
-  { href: "/services", label: "Services" },
+  { href: "/products", label: "Extinguishers" },
   { href: "/projects", label: "Projects" },
   { href: "/certifications", label: "Standards" },
   { href: "/blog", label: "Guides" },
   { href: "/contact", label: "Contact" },
 ];
 
-export function SiteFooter({ settings, products }: SiteFooterProps) {
+export function SiteFooter({ settings }: SiteFooterProps) {
   const year = new Date().getFullYear();
   const phoneHref = settings.phone.replace(/[^\d+]/g, "");
   const whatsappNumber = (settings.whatsapp || settings.phone).replace(/\D/g, "");
@@ -33,7 +33,7 @@ export function SiteFooter({ settings, products }: SiteFooterProps) {
               <BrandMark variant="dark" />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed">
-              Fire safety equipment for commercial and industrial sites across Delhi NCR and India.
+              Fire protection systems designed, installed and maintained across Delhi NCR, with equipment supply across India.
             </p>
           </div>
 
@@ -48,12 +48,12 @@ export function SiteFooter({ settings, products }: SiteFooterProps) {
             </ul>
           </nav>
 
-          <nav aria-label="Equipment" className="lg:col-span-3">
-            <h2 className="font-display text-sm font-semibold text-white">Equipment</h2>
+          <nav aria-label="Services" className="lg:col-span-3">
+            <h2 className="font-display text-sm font-semibold text-white">Services</h2>
             <ul className="mt-3 text-sm">
-              {products.slice(0, 5).map((p) => (
-                <li key={p.id}>
-                  <Link href={`/products/${p.slug}`} className={linkClass}>{p.name}</Link>
+              {SOLUTIONS.slice(0, 7).map((s) => (
+                <li key={s.slug}>
+                  <Link href={`/services/${s.slug}`} className={linkClass}>{s.name}</Link>
                 </li>
               ))}
             </ul>

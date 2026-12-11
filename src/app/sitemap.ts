@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { listArticles, listProducts } from "@/lib/db";
 import { getSiteUrl } from "@/lib/seo";
+import { SOLUTIONS } from "@/lib/solutions";
 
 export const revalidate = 300;
 
@@ -12,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: `${baseUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${baseUrl}/products`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${baseUrl}/services`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${baseUrl}/services`, lastModified: now, changeFrequency: "monthly", priority: 0.95 },
     { url: `${baseUrl}/projects`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${baseUrl}/certifications`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${baseUrl}/blog`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
@@ -36,5 +37,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticRoutes, ...productRoutes, ...articleRoutes];
+  const serviceRoutes: MetadataRoute.Sitemap = SOLUTIONS.map((s) => ({
+    url: `${baseUrl}/services/${s.slug}`,
+    lastModified: now,
+    changeFrequency: "monthly",
+    priority: 0.9,
+  }));
+
+  return [...staticRoutes, ...serviceRoutes, ...productRoutes, ...articleRoutes];
 }

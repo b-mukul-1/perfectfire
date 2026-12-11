@@ -9,9 +9,9 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Check } from "lucide-react";
 
 const PRINCIPLES = [
-  { title: "Verified specifications", text: "Capacities and ratings come from confirmed OEM datasheets." },
-  { title: "Honest guidance", text: "We tell you what each agent can and cannot do." },
-  { title: "Direct quotations", text: "Priced for your requirement, not a generic list." },
+  { title: "Built to code", text: "Systems laid out to the Indian standards and NBC 2016 Part 4." },
+  { title: "Honest advice", text: "We recommend what your building needs, not more." },
+  { title: "Survey to AMC", text: "Design, installation, NOC support and upkeep in one place." },
 ];
 
 export const revalidate = 300;
@@ -19,7 +19,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "About Us",
   description:
-    "Learn about Perfect Fire Engineers—our focus on standards-aligned fire protection equipment supply, transparent specifications, and hazard-matched guidance.",
+    "Perfect Fire Engineers designs, installs and maintains fire hydrants, sprinklers, alarms and suppression systems across Delhi NCR, with fire NOC support and AMC.",
   alternates: { canonical: "/about" },
   openGraph: {
     title: "About Us | Perfect Fire Engineers",
@@ -52,10 +52,10 @@ export default async function AboutPage() {
             items={[{ label: "Home", href: "/" }, { label: "About Us" }]}
           />
           <h1 className="font-display text-3xl sm:text-5xl font-bold max-w-3xl leading-tight">
-            Fire safety equipment, specified properly.
+            Fire protection, done properly.
           </h1>
           <p className="text-base sm:text-lg text-[#C8D4E2] max-w-2xl leading-relaxed">
-            {settings.aboutSummary}
+            We design, install and maintain fire protection systems for homes, offices, factories and public buildings across Delhi NCR, and supply equipment across India.
           </p>
         </div>
       </section>
@@ -74,10 +74,10 @@ export default async function AboutPage() {
           </div>
           <div>
             <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight text-[#101C2C]">
-              The right extinguisher for each hazard
+              One contractor for the whole building
             </h2>
             <p className="mt-4 text-lg leading-relaxed text-[#526171]">
-              Every site has different fire risks. We match the agent, capacity and Indian standard to each one, and quote only what you need.
+              Hydrants, sprinklers, alarms, pumps, suppression and extinguishers, planned together so they work together. Then we help with the fire NOC and keep everything maintained.
             </p>
             <ul className="mt-8 space-y-5">
               {PRINCIPLES.map((item) => (

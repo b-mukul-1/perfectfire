@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { quoteOptions } from "@/components/HomePageContent";
 import { getSiteSettings, listProducts } from "@/lib/db";
 import { buildBreadcrumbJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
 import { PublicShell } from "@/components/PublicShell";
@@ -12,12 +13,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Contact & Request a Quote",
   description:
-    "Submit an equipment enquiry or request a formal B2B quotation for CO2, ABC Dry Powder, Foam, or Water-Mist fire protection equipment.",
+    "Request a quote or site visit for fire hydrants, sprinklers, fire alarms, suppression systems, extinguishers, fire NOC support and AMC in Delhi NCR.",
   alternates: { canonical: "/contact" },
   openGraph: {
     title: "Contact & Request a Quote | Perfect Fire Engineers",
     description:
-      "Request OEM datasheets and B2B quotes for CO2, ABC Dry Powder, Foam, or Water-Mist fire protection equipment.",
+      "Request a quote or site visit for complete fire protection work in Delhi NCR.",
     url: "/contact",
     images: ["/images/hero-fire-protection.jpg"],
   },
@@ -54,12 +55,11 @@ export default async function ContactPage({
             items={[{ label: "Home", href: "/" }, { label: "Contact" }]}
           />
           <h1 className="font-display text-3xl sm:text-5xl font-bold max-w-3xl">
-            Need the Right Fire Safety Equipment?
+            Tell us about your building
           </h1>
           <p className="text-base sm:text-lg text-[#C8D4E2] max-w-2xl leading-relaxed">
-            Let&apos;s discuss your requirements. Submit your facility details and
-            equipment preferences to receive verified specifications and a formal
-            quotation.
+            Installation, maintenance, NOC support or equipment. Share a few details and we
+            reply with next steps and a quotation.
           </p>
         </div>
       </section>
@@ -192,11 +192,7 @@ export default async function ContactPage({
               <EnquiryForm
                 defaultProduct={product || ""}
                 sourcePage="/contact"
-                productOptions={[
-                  ...products.map((p) => p.name),
-                  "Equipment Selection & Supply Guidance",
-                  "Multiple Equipment Categories / Bulk Order",
-                ]}
+                productOptions={quoteOptions(products)}
               />
             </div>
           </div>

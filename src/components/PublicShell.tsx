@@ -4,6 +4,7 @@ import { getSiteSettings, listProducts } from "@/lib/db";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { MotionProvider } from "./MotionPrimitives";
+import { REVEAL_BOOT_SCRIPT, RevealObserver } from "./RevealObserver";
 
 export async function PublicShell({ children }: { children: React.ReactNode }) {
   const settings = await getSiteSettings();
@@ -12,6 +13,8 @@ export async function PublicShell({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionProvider>
+      <script dangerouslySetInnerHTML={{ __html: REVEAL_BOOT_SCRIPT }} />
+      <RevealObserver />
       <div className="min-h-screen flex flex-col bg-white text-[#202A35]">
         <a
           href="#main-content"
@@ -23,7 +26,7 @@ export async function PublicShell({ children }: { children: React.ReactNode }) {
         <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-24">
           {children}
         </main>
-        <SiteFooter settings={settings} products={products} />
+        <SiteFooter settings={settings} />
         {whatsappNumber && (
           <a
             href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Hello Perfect Fire Engineers, I would like to request a fire equipment quote.")}`}

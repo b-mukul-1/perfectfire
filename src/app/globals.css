@@ -288,6 +288,35 @@ html[data-intro] .hero-rise {
   animation-delay: calc(var(--rise-delay, 0s) + 1.75s);
 }
 
+.hero-kenburns {
+  animation: hero-kenburns 9s ease-out both;
+}
+
+.hero-progress {
+  width: 0;
+  animation-name: hero-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.hero-caption {
+  animation: hero-caption 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hero-kenburns {
+  from { transform: scale(1.1); }
+  to { transform: scale(1); }
+}
+
+@keyframes hero-progress {
+  to { width: 100%; }
+}
+
+@keyframes hero-caption {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes hero-settle {
   from { transform: scale(1.08); }
   to { transform: scale(1); }
@@ -296,6 +325,67 @@ html[data-intro] .hero-rise {
 @keyframes hero-rise {
   from { opacity: 0; transform: translateY(22px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Scroll reveal ---------- */
+.reveal-on [data-reveal] {
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--d, 0s);
+}
+
+.reveal-on [data-reveal]:not(.is-in) {
+  opacity: 0;
+  transform: translateY(28px);
+  /* Fail-safe: never leave content hidden if scripts stop running. */
+  animation: reveal-failsafe 0.01s linear 3s forwards;
+}
+
+.reveal-on [data-reveal="fade"]:not(.is-in) {
+  transform: none;
+}
+
+.reveal-on [data-reveal="scale"]:not(.is-in) {
+  transform: translateY(16px) scale(0.97);
+}
+
+/* Project timeline: the line fills like a pipe as it enters view. */
+.reveal-on [data-reveal="line"] {
+  transform-origin: top;
+  transition: transform 1.6s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.reveal-on [data-reveal="line"]:not(.is-in) {
+  opacity: 1;
+  transform: scaleY(0);
+}
+
+@media (min-width: 1024px) {
+  .reveal-on [data-reveal="line"] {
+    transform-origin: left;
+  }
+  .reveal-on [data-reveal="line"]:not(.is-in) {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes reveal-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep a gentle fade, drop the movement. */
+  .reveal-on [data-reveal]:not(.is-in) {
+    transform: none;
+  }
+  .reveal-on [data-reveal] {
+    transition: opacity 0.6s ease;
+    transition-delay: var(--d, 0s);
+  }
 }
 
 /* Focus ring accessibility */
@@ -314,7 +404,7 @@ html[data-intro] .hero-rise {
   }
 
   /* The intro gate is a short, one-time slide that is always shown. */
-  *:not(.intro-gate, .intro-gate *),
+  *:not(.intro-gate, .intro-gate *, [data-reveal], [data-motion-ok]),
   *:not(.intro-gate *)::before,
   *:not(.intro-gate *)::after {
     animation-duration: 0.01ms !important;
