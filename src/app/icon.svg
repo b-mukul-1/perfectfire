@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="18" fill="#101C2C" />
+  <defs>
+    <linearGradient id="i-flame" x1="64" y1="14" x2="64" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFC824" />
+      <stop offset="60%" stop-color="#FF8C12" />
+      <stop offset="100%" stop-color="#EB5A00" />
+    </linearGradient>
+    <linearGradient id="i-helmet" x1="16" y1="52" x2="112" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2271AB" />
+      <stop offset="100%" stop-color="#0E3D62" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M12 96 C20 93, 25 84, 30 73 C35 61, 41 56, 48 53 L48 64 C48 82, 55 92, 64 92 C73 92, 80 82, 80 64 L80 53 C87 56, 93 61, 98 73 C103 84, 108 93, 116 96 L12 96 Z"
+    fill="url(#i-helmet)"
+  />
+  <path
+    d="M46 53 C46 76, 54 89, 64 89 C74 89, 82 76, 82 53 L78 55 C78 72, 72 84, 64 84 C56 84, 50 72, 50 55 Z"
+    fill="#FFFFFF"
+  />
+  <circle cx="36" cy="83" r="5" fill="#FFFFFF" />
+  <circle cx="36" cy="83" r="2.2" fill="#144D78" />
+  <circle cx="92" cy="83" r="5" fill="#FFFFFF" />
+  <circle cx="92" cy="83" r="2.2" fill="#144D78" />
+  <path
+    d="M64 16 C69 27, 71 37, 68 45 C71 43, 74 39, 75 35 C79 41, 82 49, 82 59 C82 72, 74 82, 64 82 C54 82, 46 72, 46 59 C46 53, 48 47, 51 43 C51 47, 52 50, 54 51 C52 45, 51 37, 56 30 C56 34, 57 37, 58 38 C58 30, 60 23, 64 16 Z"
+    fill="url(#i-flame)"
+  />
+</svg>

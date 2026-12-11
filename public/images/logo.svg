@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" fill="none">
+  <defs>
+    <linearGradient id="pfe-flame" x1="180" y1="32" x2="180" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFC824" />
+      <stop offset="55%" stop-color="#FF8C12" />
+      <stop offset="100%" stop-color="#EB5A00" />
+    </linearGradient>
+    <linearGradient id="pfe-helmet" x1="60" y1="120" x2="300" y2="215" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E6599" />
+      <stop offset="55%" stop-color="#144D78" />
+      <stop offset="100%" stop-color="#0D395B" />
+    </linearGradient>
+    <linearGradient id="pfe-collar" x1="180" y1="115" x2="180" y2="205" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DCE4EC" />
+    </linearGradient>
+    <linearGradient id="pfe-word" x1="40" y1="224" x2="320" y2="262" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB11A" />
+      <stop offset="50%" stop-color="#FF8512" />
+      <stop offset="100%" stop-color="#F05D08" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer blue engineered dome / helmet shoulders -->
+  <path
+    d="M42 204 C62 197, 74 176, 86 151 C99 125, 114 114, 126 108 L130 134 C130 176, 152 198, 180 198 C208 198, 230 176, 230 134 L234 108 C246 114, 261 125, 274 151 C286 176, 298 197, 318 204 L42 204 Z"
+    fill="url(#pfe-helmet)"
+  />
+
+  <!-- Silver-white cradle collar -->
+  <path
+    d="M124 107 C124 164, 148 193, 180 193 C212 193, 236 164, 236 107 L225 112 C225 156, 206 182, 180 182 C154 182, 135 156, 135 112 Z"
+    fill="url(#pfe-collar)"
+  />
+
+  <!-- Left white gear -->
+  <g transform="translate(106, 174)" fill="#FFFFFF">
+    <path d="M-3.5,-15 L3.5,-15 L4.5,-11.2 A11.8,11.8 0 0 1 8.2,-9.6 L11.5,-11.5 L15,-6.5 L11.8,-4 A11.8,11.8 0 0 1 12.2,0 L15.5,2.5 L12.5,8.5 L8.8,7.2 A11.8,11.8 0 0 1 5.5,10 L5.8,14 L-0.5,15 L-2,11.2 A11.8,11.8 0 0 1 -6.2,10.2 L-9.2,12.5 L-13.8,7.8 L-11.2,4.5 A11.8,11.8 0 0 1 -12,0.5 L-15.5,-1.5 L-13.2,-7.8 L-9.2,-6.8 A11.8,11.8 0 0 1 -6.2,-10 Z" />
+    <circle cx="0" cy="0" r="6.2" fill="#144D78" />
+  </g>
+
+  <!-- Right white gear -->
+  <g transform="translate(254, 174)" fill="#FFFFFF">
+    <path d="M-3.5,-15 L3.5,-15 L4.5,-11.2 A11.8,11.8 0 0 1 8.2,-9.6 L11.5,-11.5 L15,-6.5 L11.8,-4 A11.8,11.8 0 0 1 12.2,0 L15.5,2.5 L12.5,8.5 L8.8,7.2 A11.8,11.8 0 0 1 5.5,10 L5.8,14 L-0.5,15 L-2,11.2 A11.8,11.8 0 0 1 -6.2,10.2 L-9.2,12.5 L-13.8,7.8 L-11.2,4.5 A11.8,11.8 0 0 1 -12,0.5 L-15.5,-1.5 L-13.2,-7.8 L-9.2,-6.8 A11.8,11.8 0 0 1 -6.2,-10 Z" />
+    <circle cx="0" cy="0" r="6.2" fill="#144D78" />
+  </g>
+
+  <!-- Central flame -->
+  <path
+    d="M180 30 C193 53, 198 76, 191 95 C199 90, 206 82, 208 72 C217 85, 224 103, 224 126 C224 156, 205 178, 180 178 C154 178, 136 156, 136 126 C136 112, 141 100, 149 91 C148 100, 152 106, 157 109 C150 96, 149 77, 160 62 C159 71, 162 76, 166 79 C165 62, 171 45, 180 30 Z"
+    fill="url(#pfe-flame)"
+  />
+
+  <!-- Wordmark -->
+  <text
+    x="180"
+    y="255"
+    text-anchor="middle"
+    font-family="Arial Black, Impact, system-ui, sans-serif"
+    font-weight="900"
+    font-size="48"
+    letter-spacing="4"
+    fill="url(#pfe-word)"
+  >
+    PERFECT
+  </text>
+  <text
+    x="180"
+    y="290"
+    text-anchor="middle"
+    font-family="system-ui, -apple-system, Segoe UI, sans-serif"
+    font-weight="600"
+    font-size="22"
+    letter-spacing="6.5"
+    fill="#154970"
+  >
+    FIRE ENGINEERS
+  </text>
+</svg>
